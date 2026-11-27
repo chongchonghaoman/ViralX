@@ -19,6 +19,8 @@
 </p>
 
 <p align="center">
+  <a href="https://viralx.metrolabs.mobi">在线主页</a> ·
+  <a href="https://metrolabs.mobi/#/project/viralx">作品集案例</a> ·
   <a href="#工作逻辑">工作逻辑</a> ·
   <a href="#在-codex-中直接调用-viralx">Codex Skill</a> ·
   <a href="docs/DESIGN.md">设计合同</a>
