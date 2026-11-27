@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" fill="none">
+  <rect x="8" y="12" width="48" height="48" rx="13" fill="#16181C" stroke="#4DC5E5" stroke-opacity="0.45" stroke-width="1.5"/>
+  <circle cx="24" cy="28" r="5" fill="#4DC5E5"/>
+  <rect x="33" y="23" width="14" height="10" rx="3" fill="#E9D352"/>
+  <rect x="18" y="39" width="28" height="7" rx="3.5" fill="#F9ABFF"/>
+  <text x="72" y="50" fill="#F4F5F7" font-family="'Hanken Grotesk', 'Segoe UI', Arial, sans-serif" font-size="40" font-weight="700" letter-spacing="-1.2">Viral<tspan fill="#4DC5E5">X</tspan></text>
+</svg>
