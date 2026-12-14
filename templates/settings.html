@@ -9,12 +9,12 @@
   <title>ViralX · 设置</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.2.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.2.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.2.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.2.1') }}">
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.2.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.2.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='settings.js', v='1.2.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.2.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.2.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='settings.js', v='1.2.1') }}"></script>
 </head>
 <body class="settings-page">
   <a class="skip-link" href="#settings-form">跳到设置表单</a>
@@ -43,7 +43,7 @@
     <header class="settings-hero" data-motion="reveal">
       <p class="section-label">VIRALX · 两步配置</p>
       <h1>先跑起来，<br>再谈参数。</h1>
-      <p>准备两把 Key：先发现真实爆款，再让视觉模型基于完整证据完成拉片与复刻脚本。</p>
+      <p>粘贴视频链接只需视觉模型 Key。按关键词找视频时，再配置 RapidAPI。</p>
     </header>
 
     <aside class="settings-runtime-note" id="runtime-note" role="note" hidden></aside>
@@ -52,10 +52,10 @@
       <form class="settings-form" id="settings-form" novalidate>
         <section class="settings-section settings-section--quick" id="runtime" data-motion="reveal">
           <div class="settings-section__head settings-section__head--compact">
-            <span>只需完成下面两步</span>
+            <span>按视频来源配置</span>
             <div>
-              <h2>开始前的必要配置</h2>
-              <p>默认链路已经编排好：TK Note 保存原片，视觉模型直接看完整视频。</p>
+              <h2>选择分析方式</h2>
+              <p>导入本地视频无需 Key，可直接进入<a href="/studio.html">拉片工作台</a>。</p>
             </div>
           </div>
 
@@ -65,7 +65,7 @@
             <span class="quick-assurance__mark" aria-hidden="true">✓</span>
             <div>
               <strong>分析链已经编排好</strong>
-              <p>完成搜索与视觉模型配置后，ViralX 会自动执行采集、原片理解、证据校验与终审。</p>
+              <p>从视频直链开始，ViralX 会跳过搜索，直接采集原片和核对证据。</p>
             </div>
           </div>
 
@@ -94,7 +94,7 @@
 
           <div class="quick-search-card">
             <div class="quick-search-card__head">
-              <span>步骤 01</span>
+              <span>按需配置</span>
               <div>
                 <h3>TikTok 多源发现</h3>
                 <p>一把 Key 串联已订阅的搜索源；空结果、配额或服务故障时自动换源，并跨源去重补足候选。</p>
@@ -117,14 +117,18 @@
           <div class="quick-model-card" id="quick-model-card">
             <div class="quick-model-card__head">
               <div>
-                <span class="recommend-pill">步骤 02 · 推荐模型</span>
-                <h3>Qwen3.8 Flash</h3>
+                <span class="recommend-pill">视觉模型</span>
+                <h3 id="quick-provider-name">Qwen3.8 Flash</h3>
                 <p id="quick-model-copy">推荐配置已填好，也可以接入第三方兼容服务。</p>
                 <small class="quick-model-requirement">所选模型需要具备视频识别能力。</small>
               </div>
               <a href="#models" data-server-owner-only>使用其他预设</a>
             </div>
             <div class="settings-grid quick-model-fields">
+              <div class="settings-field settings-field--wide">
+                <label for="quick-provider">模型服务商</label>
+                <select id="quick-provider"></select>
+              </div>
               <div class="settings-field settings-field--wide">
                 <label for="model_base_url">Base URL</label>
                 <input type="url" id="model_base_url" name="model_base_url" data-mono="true" aria-describedby="model-url-note" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1">

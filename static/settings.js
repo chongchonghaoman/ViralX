@@ -113,6 +113,11 @@
   function renderProvider(provider) {
     const preset = PROVIDERS[provider] || PROVIDERS.qwen;
     const custom = provider === "custom";
+    byId("quick-provider").value = provider;
+    byId("quick-provider-name").textContent = preset.name;
+    byId("model-name-note").textContent = provider === "openai"
+      ? "gpt-6.3-astra 会将原片上传至 OpenAI Files API，分析结束后尝试删除。调用按账户费率计费。"
+      : "请确认模型 ID 与服务商、区域和账户权限匹配。调用按账户费率计费。";
     byId("provider-name").textContent = preset.name;
     byId("provider-endpoint").textContent = custom
       ? (byId("model_base_url").value.trim() || "等待填写 Base URL")
@@ -290,9 +295,6 @@
     const parsedMinLikes = Number.parseInt(byId("min_likes").value, 10);
     settings.min_likes = Number.isFinite(parsedMinLikes) ? Math.max(0, parsedMinLikes) : DEFAULTS.min_likes;
     settings.output_dir = byId("output_dir").value.trim() || DEFAULTS.output_dir;
-    if (!settings.rapidapi_key && !serverConfigured.keyword_search) {
-      throw new SettingsValidationError("rapidapi_key", "关键词发现需要填写 RapidAPI Key；同一 Key 用于已订阅的多源搜索链");
-    }
     if (settings.tk_note_proxy) {
       let proxy;
       try { proxy = new URL(settings.tk_note_proxy); }
@@ -408,16 +410,19 @@
     const searchConfigured = Boolean(settings.rapidapi_key) || configured.keyword_search;
     const workerOnline = health.runtime === "worker";
     const fullyReady = workerOnline && Boolean(health.analysis_ready) && searchConfigured;
+    const directReady = workerOnline && Boolean(health.analysis_ready) && !searchConfigured;
     note.dataset.state = fullyReady ? "ready" : connecting ? "connecting" : workerOnline ? "partial" : "offline";
     note.replaceChildren();
     const copy = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = fullyReady
-      ? "分析服务已就绪"
+      ? "分析服务已配置"
+      : directReady ? "视频直链分析已配置"
       : workerOnline ? "分析服务在线，配置待补齐" : connecting ? "正在连接分析服务" : "分析服务暂未连接";
     const description = document.createElement("p");
     description.textContent = fullyReady
-      ? "关键词发现、TK Note、完整原片理解与证据终审都可以开始运行。"
+      ? "可搜索关键词或粘贴视频直链。实际权限与额度以服务商返回为准。"
+      : directReady ? "可以直接粘贴视频链接。需要搜索主题时，再添加 RapidAPI Key。"
       : workerOnline
         ? "完成下面缺少的配置后，就可以返回分析页开始拉片。"
       : connecting
@@ -447,15 +452,15 @@
       field.hidden = true;
       field.querySelectorAll("input, select, textarea").forEach((control) => { control.disabled = true; });
     });
-    document.querySelector(".settings-hero > p:last-child").textContent = "Worker 负责完整分析；仅在需要临时覆盖服务配置时填写两把 Key。";
+    document.querySelector(".settings-hero > p:last-child").textContent = "直链只需视觉模型 Key。按关键词发现视频时，再填写 RapidAPI Key。";
     document.querySelector(".settings-actions > p").textContent = "Key 只保存在当前标签页；请在这里保存并返回分析页，新标签页不会共享 Key。";
     byId("save-btn").textContent = "保存并返回分析页";
     byId("reset-btn").textContent = "恢复会话值";
     byId("clear-session-btn").hidden = false;
     const rapidNote = byId("rapidapi-key-note");
-    if (rapidNote) rapidNote.textContent = "服务器已配置时可留空；填写后只在当前标签页覆盖多源搜索链共用的 RapidAPI Key。";
+    if (rapidNote) rapidNote.textContent = "仅关键词搜索需要，直接粘贴视频链接可留空。";
     const modelNote = byId("model-key-note");
-    if (modelNote) modelNote.textContent = "服务器已配置时可留空；填写后只在当前标签页覆盖视觉模型 Key。";
+    if (modelNote) modelNote.textContent = "Key 保存在当前标签页，分析时经 ViralX 服务转发至所选模型。切换服务商请使用对应的 Key。";
     byId("tk_note_timeout").min = "120";
     byId("tk_note_timeout").max = "7200";
   }
@@ -579,23 +584,25 @@
     applySettings();
   }
 
-  async function loadCloudSettings(health) {
+  async function loadCloudSettings(health, preserveDraft = false) {
     configureCloudPage();
     lastHealth = health || {};
     serverConfigured = { ...(health.configured || {}) };
-    settings = { ...DEFAULTS, ...migrateLegacySettings(window.ViralXCloudConfig?.read() || {}) };
-    applySettings();
+    if (!preserveDraft) {
+      settings = { ...DEFAULTS, ...migrateLegacySettings(window.ViralXCloudConfig?.read() || {}) };
+      applySettings();
+    }
     await refreshLibTVState();
     updateRuntimeNote(health);
   }
 
-  async function loadSettings() {
+  async function loadSettings({ initial = false } = {}) {
     try {
       const healthResponse = await apiFetch("/api/health", { cache: "no-store" });
       if (!healthResponse.ok) throw new Error(`HTTP ${healthResponse.status}`);
       const health = await healthResponse.json();
       runtimeMode = health.runtime || "local";
-      if (hostedPage()) await loadCloudSettings(health);
+      if (hostedPage()) await loadCloudSettings(health, initial);
       else {
         await loadLocalSettings();
         await refreshLibTVState();
@@ -606,8 +613,10 @@
         lastHealth = { runtime: "offline", configured: {} };
         serverConfigured = {};
         configureCloudPage();
-        settings = { ...DEFAULTS, ...migrateLegacySettings(window.ViralXCloudConfig?.read() || {}) };
-        applySettings();
+        if (!initial) {
+          settings = { ...DEFAULTS, ...migrateLegacySettings(window.ViralXCloudConfig?.read() || {}) };
+          applySettings();
+        }
         updateRuntimeNote(lastHealth);
       }
       if (!hostedPage()) {
@@ -674,7 +683,7 @@
         serverConfigured = { ...(lastHealth.configured || {}) };
         updateRuntimeNote(lastHealth);
         await refreshLibTVState();
-        if (!serverConfigured.keyword_search) {
+        if (settings.rapidapi_key && !serverConfigured.keyword_search) {
           throw new SettingsValidationError("rapidapi_key", "Worker 没有接受 RapidAPI 搜索 Key，请重新粘贴后保存");
         }
         if (settings.shot_engine !== "skip" && !serverConfigured.model) {
@@ -688,7 +697,7 @@
         if (settings.shot_engine !== "skip" && !lastHealth.analysis_ready) {
           throw new Error("视觉模型已连接，但服务器上的 TK Note / 原片视觉分析链尚未就绪");
         }
-        showStatus("配置已验证，正在返回分析页。Key 关闭标签页后自动清除。", "success", { focus: false });
+        showStatus("配置已接收，正在返回分析页。模型权限和额度将在实际调用时确认。", "success", { focus: false });
         window.location.assign("/#analysis-studio");
       } else {
         const response = await window.fetch("/api/settings", {
@@ -746,6 +755,11 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    const picker = byId("quick-provider");
+    for (const [id, preset] of Object.entries(PROVIDERS)) {
+      if (preset.vision || !hostedPage()) picker.add(new Option(preset.name, id));
+    }
+    picker.addEventListener("change", () => selectProvider(picker.value, {userInitiated:true}));
     byId("settings-form").addEventListener("submit", (event) => { event.preventDefault(); saveSettings(); });
     byId("reset-btn").addEventListener("click", loadSettings);
     byId("clear-session-btn").addEventListener("click", clearCloudSession);
@@ -787,12 +801,13 @@
     settings = { ...DEFAULTS };
     if (hostedPage()) {
       runtimeMode = "connecting";
+      settings = { ...DEFAULTS, ...migrateLegacySettings(window.ViralXCloudConfig?.read() || {}) };
       configureCloudPage();
       updateRuntimeNote({ runtime: "connecting", configured: {} });
     }
     applySettings();
     initMotion();
     bindCategoryNav();
-    loadSettings();
+    loadSettings({ initial:true });
   });
 })();

@@ -85,7 +85,7 @@ class FrontendContractTests(unittest.TestCase):
         for state in ("connected", "awaiting_browser", "starting", "unavailable", "error", "local_only", "disconnected"):
             self.assertIn(f'{state}:', self.settings_js)
 
-    def test_settings_has_a_two_key_quick_start_without_removing_advanced_controls(self):
+    def test_settings_let_direct_video_users_skip_search_credentials(self):
         self.assertIn('name="quick_mode" value="full"', self.settings)
         self.assertIn('name="quick_mode" value="evidence"', self.settings)
         self.assertIn('name="model_provider" value="qwen"', self.settings)
@@ -95,7 +95,9 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('model_provider: "qwen"', self.settings_js)
         self.assertIn('class="quick-search-card"', self.settings)
         self.assertIn('SettingsValidationError("rapidapi_key"', self.settings_js)
-        self.assertNotIn("可选 · 视频直链不需要搜索 Key", self.settings)
+        self.assertNotIn("!settings.rapidapi_key && !serverConfigured.keyword_search", self.settings_js)
+        self.assertIn("settings.rapidapi_key && !serverConfigured.keyword_search", self.settings_js)
+        self.assertIn('id="quick-provider"', self.settings)
         self.assertEqual(self.settings.count('id="rapidapi_key"'), 1)
         self.assertIn("TikTok 多源发现", self.settings)
         self.assertIn("自动换源", self.settings)
@@ -118,7 +120,7 @@ class FrontendContractTests(unittest.TestCase):
         quick_card = self.settings[quick_card_start:quick_card_end]
         for control_id in ("model_base_url", "model_api_key", "model_name"):
             self.assertIn(f'id="{control_id}"', quick_card)
-        self.assertIn("步骤 02 · 推荐模型", quick_card)
+        self.assertIn("视觉模型", quick_card)
         self.assertIn("所选模型需要具备视频识别能力", quick_card)
         self.assertIn("第三方兼容地址", quick_card)
         self.assertIn("function promoteEditedEndpointToCustom", self.settings_js)
@@ -206,7 +208,7 @@ class FrontendContractTests(unittest.TestCase):
     def test_edgeone_builder_rewrites_versioned_subscription_assets(self):
         home_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.home))
         settings_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.settings))
-        self.assertEqual(home_versions, {"1.2.0"})
+        self.assertEqual(home_versions, {"1.2.1"})
         self.assertEqual(settings_versions, home_versions)
         self.assertIn("const renderStaticUrls", self.build_js)
         self.assertIn('`/static/${filename}${version ? `?v=${version}` : ""}`', self.build_js)
@@ -355,7 +357,7 @@ class FrontendContractTests(unittest.TestCase):
 
     def test_hosted_settings_enter_connecting_mode_before_remote_health_returns(self):
         connecting = self.settings_js.index('runtimeMode = "connecting";')
-        load = self.settings_js.rindex("loadSettings();")
+        load = self.settings_js.rindex("loadSettings({ initial:true });")
         self.assertLess(connecting, load)
         self.assertIn('updateRuntimeNote({ runtime: "connecting", configured: {} });', self.settings_js)
 

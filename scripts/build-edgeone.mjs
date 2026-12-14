@@ -78,7 +78,7 @@ await cp(
 await cp(join(projectRoot, "static", "viralx.js"), join(publicStatic, "viralx.js"));
 
 await cp(join(projectRoot, "static", "studio.html"), join(publicDir, "studio.html"));
-for (const file of ["studio.js", "studio.css", "assets/viralx-gallery.mp4", "assets/viralx-gallery.webp"]) {
+for (const file of ["studio.js", "studio.css", "assets/viralx-gallery.mp4", "assets/viralx-gallery.webp", "assets/viralx-frames.webp"]) {
   await cp(join(projectRoot, "static", file), join(publicStatic, file));
 }
 await mkdir(publicFunctions, {recursive:true});

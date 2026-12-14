@@ -127,6 +127,7 @@
     const value = read();
     Object.entries(HEADER_MAP).forEach(([field, header]) => {
       if (remoteWorker && !REMOTE_WORKER_HEADER_FIELDS.has(field)) return;
+      if (remoteWorker && field.startsWith("model_") && !value.model_api_key) return;
       if (value[field] !== undefined && value[field] !== "") {
         result[header] = String(value[field]);
       }

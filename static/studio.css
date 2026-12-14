@@ -87,7 +87,7 @@ h2 em {font:650 1.12em var(--mono);letter-spacing:-.05em}
 .row[aria-current=true] {background:#e0f6fb}
 .row[aria-current=true] .number,.row[aria-current=true] svg {color:#08748e}
 .row .number,.stamp {font:13px var(--mono);font-weight:400;color:#666b69}
-.row img {width:43px;height:58px;display:block;object-fit:cover;border-radius:5px;background:#ddd}
+.row .preview {width:43px;height:58px;display:block;object-fit:cover;border-radius:5px;background:#ddd;background-size:400% auto;background-repeat:no-repeat}
 .row h3 {font-size:15px;line-height:1.45;margin:0 0 4px;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
 .stamp {font-size:12px}
 .row p {font-weight:400;font-size:13px;color:#565958;line-height:1.55}
@@ -116,7 +116,7 @@ textarea {resize:vertical;flex:1;min-height:155px;line-height:1.72;white-space:p
 @media(max-height:815px) and (min-width:901px) {
  nav {height:55px}.heading {margin:18px 0}.summary {padding:14px 0}
  .tab {height:53px}.bottom {margin-top:10px;padding:12px 0}
- .row {min-height:68px;padding-block:6px}.row img {height:55px}
+ .row {min-height:68px;padding-block:6px}.row .preview {height:55px}
 }
 @media(max-width:1040px) {.editor {padding:0 20px}.desk {gap:14px}.row {gap:9px}.transport {padding-inline:15px}}
 @media(max-width:900px) {
@@ -136,7 +136,7 @@ textarea {resize:vertical;flex:1;min-height:155px;line-height:1.72;white-space:p
  .controls {gap:5px;font-size:12px}.toggle svg {width:46px;height:46px;padding:13px}
  .editor {padding:0 16px}.tab {font-size:14px;height:54px}.tabs {gap:17px}.bare {font-size:12px;gap:4px}
  .summary {padding:16px 0 12px}h2 {font-size:18px}.summary p {font-size:13px}
- .row {grid-template-columns:18px 37px minmax(0,1fr);padding:9px 7px;gap:8px}.row img {width:37px;height:58px}
+ .row {grid-template-columns:18px 37px minmax(0,1fr);padding:9px 7px;gap:8px}.row .preview {width:37px;height:58px}
  .row svg {display:none}.number {font-size:11px}.row h3 {font-size:14px}.row p {font-size:12px}.stamp {font-size:11px}
  .bottom {margin-top:10px;padding:12px 0}.bottom p {line-height:1.4;max-width:13em}.formtop {flex-wrap:wrap}
  .fields {grid-template-columns:1fr;gap:9px}.formline {flex-wrap:wrap}.formline label {min-width:110px}

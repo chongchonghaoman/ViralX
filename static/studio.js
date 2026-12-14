@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const video = $("video"), scrub = $("scrub");
   const sampleURL = video.getAttribute("src");
+  const samplePoster = video.getAttribute("poster");
   const known = [
     [0, "留住原貌", "全景缓推，灯还没亮。让画框、边柜和墙面一起入镜。"],
     [36 / 24, "拉近看细节", "切到右侧近景，灯杆与支架占据画面上方，交代产品位置。"],
@@ -137,20 +138,25 @@
     reader.preload = "auto";
     const url = file ? URL.createObjectURL(file) : reset ? sampleURL : importedURL || sampleURL;
     try {
-      if (auto) notice("正在读取视频，文件留在你的设备上。");
-      await waitFor(reader, "loadeddata", () => { reader.src = url; reader.load(); });
-      if (!Number.isFinite(reader.duration) || reader.duration < .15 || !reader.videoWidth) throw new Error("无法确定视频时长或画面尺寸。");
-      if (reader.duration > 180.001) throw new Error("请导入不超过 3 分钟的视频片段。");
-      const {rows, n, motion} = auto ? await scan(reader) : {rows:known.map(([start,label,detail]) => ({start,label,detail}))};
-      const capture = sampler(reader, Math.min(480, Math.max(1, Math.round(192 * reader.videoWidth / reader.videoHeight))), 192);
-      for (let i = 0; i < rows.length; i++) {
-        const delta = (rows[i+1]?.start ?? reader.duration) - rows[i].start;
-        rows[i].thumb = await capture(rows[i].start + Math.min(.12, delta / 3), true);
+      // The verified sample has an authored timeline and a tiny contact
+      // sheet. Its controls do not need to wait for a second video download.
+      let rows = known.map(([start,label,detail]) => ({start,label,detail})), n, motion;
+      if (auto) {
+        notice("正在读取视频，文件留在你的设备上。");
+        await waitFor(reader, "loadeddata", () => { reader.src = url; reader.load(); });
+        if (!Number.isFinite(reader.duration) || reader.duration < .15 || !reader.videoWidth) throw new Error("无法确定视频时长或画面尺寸。");
+        if (reader.duration > 180.001) throw new Error("请导入不超过 3 分钟的视频片段。");
+        ({rows,n,motion} = await scan(reader));
+        const capture = sampler(reader, Math.min(480, Math.max(1, Math.round(192 * reader.videoWidth / reader.videoHeight))), 192);
+        for (let i = 0; i < rows.length; i++) {
+          const delta = (rows[i+1]?.start ?? reader.duration) - rows[i].start;
+          rows[i].thumb = await capture(rows[i].start + Math.min(.12, delta / 3), true);
+        }
       }
       if (file || reset) {
         const old = importedURL;
         importedURL = file ? url : "";
-        video.removeAttribute("poster");
+        video.poster = file ? rows[0].thumb : samplePoster;
         video.src = url;
         video.load();
         if (old) URL.revokeObjectURL(old);
@@ -159,10 +165,10 @@
         video.muted = true;
         soundIcon();
         setPreset(file ? -1 : 0);
-      } else video.currentTime = 0;
+      } else if (auto) video.currentTime = 0;
       manual = !auto;
       shots = rows;
-      total = reader.duration;
+      total = auto ? reader.duration : 6;
       scrub.max = total;
       $("duration").textContent = time(total);
       $("source").textContent = importedURL ? "本地视频" : "原创 3D 样片";
@@ -204,15 +210,20 @@
     $("marks").replaceChildren();
     $("shots").replaceChildren();
     shots.forEach((shot, i) => {
-      const row = el("button","row"), text = el("div",""), image = el("img","");
+      const row = el("button","row"), text = el("div",""), image = el(shot.thumb ? "img" : "span","preview");
       const mark = el("span","");
       mark.style.flexGrow = (shots[i+1]?.start ?? total) - shot.start;
       $("marks").append(mark);
       const heading = el("h3","",shot.label);
       heading.append(el("span","stamp", range(i)));
       text.append(heading, el("p","",shot.detail));
-      image.src = shot.thumb;
-      image.alt = "";
+      if (shot.thumb) {
+        image.src = shot.thumb;
+        image.alt = "";
+      } else {
+        image.style.backgroundImage = "url('/static/assets/viralx-frames.webp')";
+        image.style.backgroundPosition = (i * 100 / 3) + "% 50%";
+      }
       const icon = $("playback").firstElementChild.cloneNode(true);
       icon.querySelector("use").setAttribute("href", "#play");
       row.append(el("span","number",two(i+1)), image, text, icon);
@@ -302,6 +313,7 @@
   $("split").onclick = async () => {
     if (busy || manual) return;
     video.pause();
+    if (video.readyState < 2 || video.seeking) return notice("画面正在定位，请稍后再分段。");
     const start = video.currentTime;
     if (shots.length >= 24) return notice("每条视频最多可划分 24 段。");
     if (total - start < .1 || shots.some(shot => Math.abs(shot.start - start) < .1))
@@ -330,6 +342,7 @@
   $("analysisTab").onclick = () => showTab(false);
   $("scriptTab").onclick = $("next").onclick = () => {
     showTab(true);
+    if (selectedPreset >= 0 && $("result").hidden) generate();
     if (innerWidth <= 900) document.querySelector(".tabs").scrollIntoView({block:"start"});
   };
   function feedback(text, error = false) {
@@ -355,13 +368,23 @@
     button.onclick = () => {setPreset(Number(button.dataset.preset)); generate();};
   });
   $("brief").oninput = () => {selectPreset(-1); invalidate();};
-  function exclusions() {
-    return $("exclude").value.split(/[,，、;；\n]+/).map(v => v.trim().toLowerCase()).filter(Boolean);
+  function readBrief() {
+    const forbidden = $("exclude").value.split(/[,，、;；\n]+/);
+    const features = [];
+    for (const part of $("fact").value.split(/[，,、；;。\n]+/)) {
+      const value = part.trim();
+      if (!value) continue;
+      const negative = value.match(/^(?:禁止|严禁|不得|不许|不要|不能|禁用|不支持|不包含|不具备)(?:宣传|宣称|提及|描述|使用|出现|写成|写|说|标注)?\s*[：:]?\s*(.+)$/);
+      if (negative) forbidden.push(negative[1]);
+      else features.push(value);
+    }
+    return {features, forbidden:forbidden.map(v => v.trim().toLowerCase()).filter(Boolean)};
   }
   function generate() {
-    const name = $("product").value.trim(), fact = $("fact").value.trim();
-    if (!name || !fact || !shots.length) return feedback("请填写产品名称和已确认的卖点。", true);
-    const features = fact.split(/[，,、；;。]+/).map(t => t.trim()).filter(Boolean);
+    const name = $("product").value.trim();
+    if (!name || !$("fact").value.trim() || !shots.length) return feedback("请填写产品名称和已确认的卖点。", true);
+    const {features, forbidden} = readBrief();
+    const fact = features.join("，");
     if (!features.length) return feedback("请填写可以拍出来的产品卖点。", true);
     const first = features[0], last = features.at(-1);
     const instructions = [
@@ -391,17 +414,18 @@
       plan.push("## " + two(i+1) + "　" + range(i) + "\n" + action + "\n字幕建议　" + line);
     });
     const draft = plan.join("\n\n");
-    if (exclusions().some(word => draft.toLowerCase().includes(word)))
+    if (forbidden.some(word => draft.toLowerCase().includes(word)))
       return feedback("脚本与禁用词冲突，请调整卖点、名称或禁用词后重新生成。",true);
     $("draft").value = draft;
     $("result").hidden = false;
+    $("draft").scrollTop = 0;
     $("empty").hidden = true;
     feedback("已按 " + shots.length + " 段时间轴在本机编排，未调用云端模型。");
   }
   $("brief").onsubmit = e => {e.preventDefault(); generate();};
   function canExport() {
     const value = $("draft").value.trim().toLowerCase();
-    if (!value || exclusions().some(word => value.includes(word))) {
+    if (!value || readBrief().forbidden.some(word => value.includes(word))) {
       feedback("请先补全脚本并移除禁用词。",true);
       return false;
     }
