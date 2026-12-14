@@ -184,6 +184,7 @@ class DiscoveryTests(TestCase):
         self.assertEqual(video["evidence_bundle"]["video_input"]["frame_count"], 3)
 
     def test_director_plan_preserves_timeline_and_separates_references(self):
+        self.assertEqual(local_vision._still_description("手持键盘，镜头快速移动。"), "手持键盘。")
         for duration, count in [(1.8, 3), (12, 9), (15, 9), (28.4, 8), (62.4958, 9), (68.45, 9)]:
             schedule = shooting_plan.shot_timing(duration, count)
             self.assertEqual((schedule[0][0], schedule[-1][1]), (0, round(duration * 10) / 10))
@@ -198,6 +199,8 @@ class DiscoveryTests(TestCase):
             text = shooting_plan.render_script("磁轴键盘", "", "", result, sample, 62.5, "仅参考拍法")
             self.assertNotIn("磁吸", text)
             self.assertIn(ending, text)
+            self.assertNotIn("迟滞", text)
+            self.assertIn("无名指 A，食指 D" if "电竞" in cue else "字母键还是空格？", text)
             for label in ("#### 镜 ", "**原片参考**", "**机位与动作**", "**口播**", "**声音**",
                           "**屏幕字幕**", "**剪辑要点**", "[VIDEO:"):
                 self.assertEqual(text.count(label), 9, label)

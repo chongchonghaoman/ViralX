@@ -90,6 +90,14 @@ def _generate(root, folder, prompt, keys, frames=()):
     return {k: data[k] if k == "match" else _plain(data[k]) for k in keys}
 
 
+def _still_description(value):
+    # A still is not evidence of camera movement or physical capabilities.
+    cleaned = re.sub(r"(?:可拆卸|可调节|可更换)(?:的)?结构", "结构细节", value)
+    parts = [p for p in re.split(r"[，,。；;]", cleaned)
+             if p.strip() and not re.search(r"镜头(?:快速|缓慢|匀速|向[左右前后])?(?:移动|平移|推进|拉远|变焦|切换|摇动|跟随)", p)]
+    return "，".join(parts) + "。" if parts else "当前取样无法确认主体细节。"
+
+
 def _selling_point(brief):
     """Pick short user-supplied facts without quoting a restriction as an ad claim."""
     facts = []
@@ -167,7 +175,7 @@ class LocalVision:
             if round(end, 3) <= round(start, 3):
                 raise ValueError("invalid video sample")
             citation = f"[VIDEO:{stamp(start)}-{stamp(end)}]"
-            observation = result[f"frame{number}"]
+            observation = _still_description(result[f"frame{number}"])
             source.append((observation, citation))
             timeline.append(f"- **取样 {number:02d}** {observation} {citation}")
         state = result["match"]
