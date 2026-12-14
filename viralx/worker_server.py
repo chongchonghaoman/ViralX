@@ -27,7 +27,7 @@ from .model_providers import normalize_model_config
 from . import web_app
 
 
-WORKER_VERSION = "1.9.0"
+WORKER_VERSION = "1.10.0"
 WORKER_ID = "viralx-home-worker"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
@@ -289,6 +289,25 @@ def _cleanup_expired_cache(config: dict[str, Any]) -> None:
             continue
 
 
+def _public_stream(chunks):
+    """Keep local audit files available to retries without exposing worker paths."""
+    private = {"tk_note_asset_manifest", "tk_note_task_log", "_media_transport_url"}
+
+    def clean(value):
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items() if k not in private and not k.endswith("_path")}
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        return value
+
+    for chunk in chunks:
+        if isinstance(chunk, bytes):
+            chunk = chunk.decode("utf-8")
+        for line in chunk.splitlines():
+            if line.strip():
+                yield json.dumps(clean(json.loads(line)), ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
 def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
     origins = set(origin_allowlist or allowed_origins())
     max_concurrent = _env_int("VIRALX_MAX_CONCURRENT", 1, 1, 2)
@@ -310,7 +329,7 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
 
         def consume() -> None:
             try:
-                for chunk in original_iterable:
+                for chunk in _public_stream(original_iterable):
                     if not job_store.append(job_id, chunk):
                         break
             except Exception as exc:
@@ -465,7 +484,7 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
 
         def guarded_stream():
             try:
-                yield from original_iterable
+                yield from _public_stream(original_iterable)
             finally:
                 analysis_slots.release()
 
@@ -560,7 +579,7 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
 
         def guarded_resume_stream():
             try:
-                yield from original_iterable
+                yield from _public_stream(original_iterable)
             finally:
                 analysis_slots.release()
 

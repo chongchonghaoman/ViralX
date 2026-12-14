@@ -404,7 +404,8 @@
     if (!hostedPage()) { note.hidden = true; return; }
     const configured = health.configured || {};
     const provider = String(settings.model_provider || health.analysis_provider || "qwen");
-    const providerLabel = PROVIDERS[provider]?.name || provider;
+    const localVision = !settings.model_api_key && health.analysis_provider === "local-qwen";
+    const providerLabel = localVision ? "本机 Qwen3-VL" : PROVIDERS[provider]?.name || provider;
     const connecting = health.runtime === "connecting";
     const modelConfigured = Boolean(settings.model_api_key && settings.model_name) || configured.model;
     const searchConfigured = Boolean(settings.rapidapi_key) || configured.keyword_search;
@@ -421,7 +422,9 @@
       : workerOnline ? "分析服务在线，配置待补齐" : connecting ? "正在连接分析服务" : "分析服务暂未连接";
     const description = document.createElement("p");
     description.textContent = fullyReady
-      ? "可搜索关键词或粘贴视频直链。实际权限与额度以服务商返回为准。"
+      ? health.keyword_search_provider === "public-index"
+        ? "已接入公开网页索引，会逐条核实 TikTok 原帖。索引有频率和覆盖范围限制。"
+        : "可搜索关键词或粘贴视频直链。实际权限与额度以服务商返回为准。"
       : directReady ? "可以直接粘贴视频链接。需要搜索主题时，再添加 RapidAPI Key。"
       : workerOnline
         ? "完成下面缺少的配置后，就可以返回分析页开始拉片。"
@@ -452,13 +455,13 @@
       field.hidden = true;
       field.querySelectorAll("input, select, textarea").forEach((control) => { control.disabled = true; });
     });
-    document.querySelector(".settings-hero > p:last-child").textContent = "直链只需视觉模型 Key。按关键词发现视频时，再填写 RapidAPI Key。";
+    document.querySelector(".settings-hero > p:last-child").textContent = "在这里调整最低点赞数。服务已就绪时可直接搜索，也可以接入自己的搜索源和模型。";
     document.querySelector(".settings-actions > p").textContent = "Key 只保存在当前标签页；请在这里保存并返回分析页，新标签页不会共享 Key。";
     byId("save-btn").textContent = "保存并返回分析页";
     byId("reset-btn").textContent = "恢复会话值";
     byId("clear-session-btn").hidden = false;
     const rapidNote = byId("rapidapi-key-note");
-    if (rapidNote) rapidNote.textContent = "仅关键词搜索需要，直接粘贴视频链接可留空。";
+    if (rapidNote) rapidNote.textContent = "可选。留空时使用服务端搜索，填入后优先使用你已订阅的 RapidAPI 接口。";
     const modelNote = byId("model-key-note");
     if (modelNote) modelNote.textContent = "Key 保存在当前标签页，分析时经 ViralX 服务转发至所选模型。切换服务商请使用对应的 Key。";
     byId("tk_note_timeout").min = "120";

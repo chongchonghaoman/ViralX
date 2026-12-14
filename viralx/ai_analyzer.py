@@ -15,6 +15,7 @@ import google.genai as genai
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from .paths import PROJECT_ROOT
+from . import local_vision
 from . import openai_video
 from .evidence_contract import (
     source_filename,
@@ -1218,6 +1219,14 @@ class AIAnalyzer:
         print(f"[AIAnalyzer] 串联链路: TK Note -> {pipeline_label}")
 
         self.model_analyzer = None
+        self.local_vision = None
+        if not self.model_api_key and self.shot_config['engine'] == 'direct' and not self.model_config_error:
+            self.local_vision = local_vision.vision_dir()
+            if self.local_vision:
+                self.model_analyzer = local_vision.LocalVision(self.local_vision)
+                self.model_provider = 'local-qwen'
+                self.model_name = local_vision.MODEL
+                self.model_supports_vision = True
         self.gemini = None
         self.openrouter = None
         if self.model_api_key and self.model_name and self.model_base_url and not self.model_config_error:
@@ -1353,7 +1362,7 @@ class AIAnalyzer:
                     'analysis_provider': self.model_provider,
                     'model_status': 'error',
                 }
-            if not self.model_api_key:
+            if not (self.model_api_key or self.local_vision):
                 return {
                     'analysis': '模型 API 分析失败：未配置 API Key，请先在设置页填写',
                     'analysis_provider': self.model_provider,
@@ -1424,7 +1433,7 @@ class AIAnalyzer:
 
         collection_only = self.shot_config['engine'] == 'skip'
         direct_video_mode = self.shot_config['engine'] == 'direct'
-        if not collection_only and not self.model_api_key:
+        if not collection_only and not (self.model_api_key or self.local_vision):
             return {
                 'analysis': '串联分析失败：最终模型 API Key 尚未配置',
                 'analysis_provider': self.model_provider,
@@ -1667,7 +1676,8 @@ class AIAnalyzer:
                 **acquisition_details,
             }
 
-        emit('final-analysis', 'running', f'{self.model_provider} 正在读取原视频并进行证据终审', 86)
+        emit('final-analysis', 'running', 'Qwen3-VL 正在分析原片画面并改编脚本' if self.local_vision
+             else f'{self.model_provider} 正在读取原视频并进行证据终审', 86)
         try:
             final_analysis = self.model_analyzer.analyze(video_data, video_file_path)
         except Exception as exc:
@@ -1836,7 +1846,7 @@ class AIAnalyzer:
 
         if self.model_config_error:
             raise ValueError(f'模型 API 配置无效：{self.model_config_error}')
-        if not self.model_api_key or not self.model_name or not self.model_analyzer:
+        if not (self.model_api_key or self.local_vision) or not self.model_name or not self.model_analyzer:
             raise ValueError('最终模型尚未配置完成')
 
         emit('running', '正在复用已保存原片与证据，仅重试模型终审', 86)

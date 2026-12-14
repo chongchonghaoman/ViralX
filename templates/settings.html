@@ -9,12 +9,12 @@
   <title>ViralX · 设置</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.2.1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.2.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.3.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.3.0') }}">
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.2.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.2.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='settings.js', v='1.2.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.3.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.3.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='settings.js', v='1.3.0') }}"></script>
 </head>
 <body class="settings-page">
   <a class="skip-link" href="#settings-form">跳到设置表单</a>
@@ -43,7 +43,7 @@
     <header class="settings-hero" data-motion="reveal">
       <p class="section-label">VIRALX · 两步配置</p>
       <h1>先跑起来，<br>再谈参数。</h1>
-      <p>粘贴视频链接只需视觉模型 Key。按关键词找视频时，再配置 RapidAPI。</p>
+      <p>调整搜索门槛、视频来源与视觉模型，当前可用功能以服务状态为准。</p>
     </header>
 
     <aside class="settings-runtime-note" id="runtime-note" role="note" hidden></aside>
@@ -55,7 +55,7 @@
             <span>按视频来源配置</span>
             <div>
               <h2>选择分析方式</h2>
-              <p>导入本地视频无需 Key，可直接进入<a href="/studio.html">拉片工作台</a>。</p>
+              <p>从<a href="/#analysis-studio">产品关键词</a>开始，自动找 TikTok 参考视频。也可以<a href="/studio.html">导入本地视频</a>。</p>
             </div>
           </div>
 
@@ -65,7 +65,7 @@
             <span class="quick-assurance__mark" aria-hidden="true">✓</span>
             <div>
               <strong>分析链已经编排好</strong>
-              <p>从视频直链开始，ViralX 会跳过搜索，直接采集原片和核对证据。</p>
+              <p>按关键词搜索时先筛选相关原帖，再采集入选视频。粘贴视频直链可跳过搜索。</p>
             </div>
           </div>
 
@@ -104,7 +104,7 @@
               <div class="settings-field settings-field--wide">
                 <label for="rapidapi_key">RapidAPI Key</label>
                 <input type="password" id="rapidapi_key" name="rapidapi_key" autocomplete="off" aria-describedby="rapidapi-key-note" placeholder="粘贴一把 RapidAPI Key">
-                <small class="field-note" id="rapidapi-key-note">关键词发现必填。同一 Key 只发送给 ViralX 已启用且你已订阅的搜索源，不会出现在结果或日志中。</small>
+                <small class="field-note" id="rapidapi-key-note">已启用公开索引时可留空。填入后优先使用你已订阅的 RapidAPI 搜索源。</small>
               </div>
               <div class="settings-field">
                 <label for="min_likes">爆款最低点赞数</label>

@@ -105,7 +105,7 @@
   function compactCount(value) {
     return new Intl.NumberFormat("zh-CN", {
       notation: "compact",
-      maximumFractionDigits: 1,
+      maximumFractionDigits: 2,
     }).format(Number(value) || 0);
   }
 
@@ -315,6 +315,14 @@
     error.replaceChildren();
     error.classList.remove("error--actionable");
     renderSubscriptionRecovery(error, message, payload);
+    if (payload.error_code === "below_minimum") {
+      const retry = document.createElement("button");
+      retry.className = "btn btn-primary";
+      retry.type = "button";
+      retry.textContent = "本次不限点赞数";
+      retry.addEventListener("click", () => analyze(false, true), { once: true });
+      error.appendChild(retry);
+    }
     error.hidden = false;
     error.focus({ preventScroll: true });
     window.requestAnimationFrame(() => {
@@ -358,7 +366,7 @@
 
   function primaryActionLabel(navigation = false) {
     if (runtimeAnalysisReady && navigation) return "开始分析";
-    if (sourceReady()) return "开始拉片";
+    if (sourceReady()) return isDirectVideoSource(byId("keyword")?.value) ? "分析原片" : "搜 TikTok 并分析";
     if (runtimeAnalysisReady && !runtimeSearchReady) return "需要搜索 Key";
     return {
       checking: "正在连接服务",
@@ -404,7 +412,8 @@
             : "server_config_missing";
           chip.dataset.state = runtimeAnalysisReady && runtimeSearchReady ? "ready" : "warning";
           label.textContent = runtimeAnalysisReady && runtimeSearchReady
-            ? "完整分析在线 · 关键词搜索 → TK Note → 原片视觉终审"
+            ? [data.keyword_search_provider === "public-index" ? "公开索引" : "多源搜索",
+                data.analysis_provider === "local-qwen" ? "Qwen3-VL 本机分析" : "视觉模型在线"].join(" · ")
             : runtimeAnalysisReady
               ? "直链分析在线 · 关键词搜索 Key 待配置"
               : runtimeSearchReady
@@ -616,32 +625,33 @@
       const sessionKeywords = window.ViralXCloudConfig
         ? (window.ViralXCloudConfig.read().search_keywords || []).map((keyword) => ({ keyword, cached: false }))
         : [];
+      const examples = Array.from(document.querySelectorAll("[data-example]"), (el) => el.dataset.example);
       const keywords = [...sessionKeywords, ...(data.keywords || [])].filter(
-        (item, index, all) => all.findIndex((candidate) => candidate.keyword === item.keyword) === index,
-      );
+        (item, index, all) => !examples.includes(item.keyword)
+          && all.findIndex((candidate) => candidate.keyword === item.keyword) === index,
+      ).slice(0, 4);
 
       keywords.forEach((item) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "keyword-item";
         button.textContent = item.keyword;
-        button.addEventListener("click", () => setKeyword(item.keyword));
+        button.addEventListener("click", () => {
+          if (byId("analyze-btn").disabled) return;
+          setKeyword(item.keyword);
+          handleAnalyzeAction();
+        });
         list.appendChild(button);
       });
 
-      if (!list.children.length) {
-        const empty = document.createElement("span");
-        empty.className = "field-help";
-        empty.textContent = "完成一次分析后，这里会保存常用主题。";
-        list.appendChild(empty);
-      }
     } catch (_) {
-      list.textContent = "暂时无法读取缓存主题";
+      list.replaceChildren();
     }
   }
 
   function setKeyword(keyword) {
     byId("keyword").value = keyword;
+    syncPrimaryActions();
     byId("keyword").focus();
   }
 
@@ -651,11 +661,19 @@
     analyzeButton.disabled = isBusy;
     refreshButton.disabled = isBusy;
     analyzeButton.setAttribute("aria-busy", String(isBusy));
-    analyzeButton.textContent = isBusy ? "正在拉片" : primaryActionLabel(false);
+    analyzeButton.textContent = isBusy ? "正在分析…" : primaryActionLabel(false);
+    document.querySelectorAll(".keyword-item").forEach((button) => { button.disabled = isBusy; });
     byId("results")?.setAttribute("aria-busy", String(isBusy));
   }
 
   function handleAnalyzeAction(refresh = false) {
+    if (byId("analyze-btn").disabled) return;
+    if (runtimeBlocker === "checking") {
+      checkRuntime().then(() => {
+        if (runtimeBlocker !== "checking") handleAnalyzeAction(refresh);
+      });
+      return;
+    }
     const source = byId("keyword")?.value.trim() || "";
     if (!runtimeAnalysisReady) {
       const configurationMissing = ["server_config_missing", "local_config_missing"].includes(runtimeBlocker);
@@ -787,6 +805,35 @@
     return (firstLine || "分析链没有完成").substring(0, 220);
   }
 
+  function renderShortlist(data) {
+    const box = byId("shortlist");
+    box.replaceChildren();
+    const title = document.createElement("strong");
+    title.textContent = "已选参考 · " + data.query;
+    box.appendChild(title);
+    if (data.notice) {
+      const notice = document.createElement("small");
+      notice.textContent = data.notice;
+      box.appendChild(notice);
+    }
+    const origins = { "public-index": "公开搜索", "index-cache": "近期搜索", library: "历史收录", "verified-cache": "6 小时内已核实" };
+    for (const item of data.candidates) {
+      const url = videoSourceUrl(item);
+      if (!/^https:\/\/www\.tiktok\.com\/@[\w.-]+\/video\/\d+\/?(?:[?#].*)?$/i.test(url)) continue;
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      const name = document.createElement("span");
+      name.textContent = "@" + String(item.author || "").replace(/^@/, "") + " · " + String(item.title || "").slice(0, 90);
+      const stats = document.createElement("small");
+      stats.textContent = [origins[item.discovery_source] || "多源搜索", compactCount(item.likes) + " 赞", "看原帖 ↗"].join(" · ");
+      link.append(name, stats);
+      box.appendChild(link);
+    }
+    box.hidden = !box.querySelector("a");
+  }
+
   function renderVideoCard(video, index) {
     const videoUrl = videoSourceUrl(video);
     const analysisId = `analysis-${Date.now()}-${index}`;
@@ -810,6 +857,7 @@
       completed: "已采集", partial: "部分采集", running: "采集中", failed: "采集失败", notRun: "未运行", unknown: "状态未知",
     })}`;
     const providerName = {
+      "local-qwen": "Qwen3-VL",
       openai: "OpenAI",
       anthropic: "Claude",
       gemini: "Gemini",
@@ -862,7 +910,7 @@
         <div class="stat"><div class="stat-label">作者</div><div class="stat-value">${escapeHtml(video.author || "未知")}</div></div>
         <div class="stat"><div class="stat-label">点赞</div><div class="stat-value">${compactCount(video.likes)}</div></div>
         <div class="stat"><div class="stat-label">评论</div><div class="stat-value">${compactCount(video.comments)}</div></div>
-        <div class="stat"><div class="stat-label">分享</div><div class="stat-value">${compactCount(video.shares)}</div></div>
+        <div class="stat"><div class="stat-label">播放</div><div class="stat-value">${compactCount(video.views)}</div></div>
       </div>
       <div class="provider-row">
         <span class="provider-badge ${escapeHtml(acquisitionStatus || "not_run")}">${escapeHtml(acquisitionLabel)}</span>
@@ -882,6 +930,15 @@
     `;
 
     card.querySelector(".video-title").addEventListener("click", () => openExternal(videoUrl));
+    if (!pipelineFailed && provider === "local-qwen") {
+      const lesson = String(video.ai_analysis || "").match(/\[TARGET:(?:visible|not_visible|uncertain)\]\s*\n+([^\n]+)/);
+      if (lesson) {
+        const preview = document.createElement("p");
+        preview.className = "lesson-preview";
+        preview.textContent = (lesson[0].includes("[TARGET:visible]") ? "值得参考的拍法 · " : "仅参考构图 · ") + lesson[1];
+        card.querySelector(".card-actions").before(preview);
+      }
+    }
     card.querySelector(".analysis-btn").addEventListener("click", () => showAnalysis(analysisId, provider));
     const retryButton = card.querySelector(".retry-video-btn");
     if (retryButton) retryButton.addEventListener("click", () => retryVideo(video, card, retryButton));
@@ -895,6 +952,12 @@
         <div id="${remakeId}" hidden>${escapeHtml(video.remake_script)}</div>
       `;
       remake.querySelector("button").addEventListener("click", () => showAnalysis(remakeId, "remake"));
+      if (provider === "local-qwen") {
+        const preview = document.createElement("p");
+        preview.className = "script-preview";
+        preview.textContent = video.remake_script.replaceAll("**", "").replace(/^- /gm, "");
+        remake.querySelector("button").before(preview);
+      }
       card.appendChild(remake);
     }
 
@@ -963,7 +1026,7 @@
     }
   }
 
-  async function analyze(refresh = false) {
+  async function analyze(refresh = false, relaxMinimum = false) {
     const keyword = byId("keyword").value.trim();
     const productName = byId("product-name").value;
     const productInfo = byId("product-info").value;
@@ -971,7 +1034,7 @@
     const results = byId("results");
 
     if (!keyword) {
-      showInlineError("没有可分析的来源。粘贴抖音或 TikTok 链接，或输入一个搜索主题。 ");
+      showInlineError("请先输入产品关键词，也可以粘贴 TikTok 或抖音链接。");
       byId("keyword").focus();
       return;
     }
@@ -979,11 +1042,14 @@
     clearInlineError();
     setBusy(true);
     loading.hidden = false;
+    byId("refresh-btn").hidden = false;
+    byId("shortlist").replaceChildren();
+    byId("shortlist").hidden = true;
     results.replaceChildren();
     resultRevealHandled = false;
     resetPipelineStages();
-    updateResultCount(0, "管线运行中");
-    updateProgress("正在启动完整证据链", 2);
+    updateResultCount(0, "分析中");
+    updateProgress(isDirectVideoSource(keyword) ? "正在获取原片" : "正在搜索 TikTok 相关视频", 2);
 
     const streamContainer = document.createElement("div");
     streamContainer.id = "stream-results";
@@ -1000,11 +1066,12 @@
         showInlineError(data.message || "分析没有完成，请检查来源后重试。", data);
         failActiveStage();
         updateProgress("分析链已中断", data.stage_progress || 0);
-        updateResultCount(resultCards.size, "管线失败");
+        updateResultCount(resultCards.size, "未完成");
         return;
       }
 
       if (data.status === "progress" && !data.done) {
+        if (Array.isArray(data.candidates)) renderShortlist(data);
         if (data.stage) setPipelineStage(data.stage, data.stage_status || "running");
         updateProgress(data.stage_label || "证据链正在运行", data.stage_progress || 0);
         if (data.video) {
@@ -1034,7 +1101,8 @@
     };
 
     try {
-      await consumeAnalysisStream({ keyword, refresh, product_name: productName, product_info: productInfo }, handlePayload);
+      await consumeAnalysisStream({ keyword, refresh, product_name: productName, product_info: productInfo,
+        ...(relaxMinimum ? { include_below_minimum: true } : {}) }, handlePayload);
     } catch (error) {
       failActiveStage();
       let hint;
@@ -1077,6 +1145,18 @@
     byId("source-toggle-btn").addEventListener("click", toggleMarkdownSource);
     byId("copy-source-btn").addEventListener("click", copyMarkdownSource);
     byId("keyword").addEventListener("input", syncPrimaryActions);
+    byId("keyword").addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
+        event.preventDefault();
+        handleAnalyzeAction();
+      }
+    });
+    document.querySelectorAll("[data-example]").forEach((button) => {
+      button.addEventListener("click", () => {
+        setKeyword(button.dataset.example);
+        handleAnalyzeAction();
+      });
+    });
     document.querySelector(".modal-close").addEventListener("click", closeModal);
 
     const modal = byId("modal");
@@ -1112,6 +1192,6 @@
     });
     loadKeywords();
     resetPipelineStages();
-    updateProgress("等待视频来源", 0);
+    updateProgress("等待输入关键词", 0);
   });
 })();

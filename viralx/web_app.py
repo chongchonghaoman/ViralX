@@ -16,6 +16,7 @@ import queue
 from .tiktok_viral_analyzer import TikTokSearchChainError, TikTokViralAnalyzer, safe_error_message
 from .paths import PROJECT_ROOT
 from .ai_analyzer import AIAnalyzer
+from . import local_vision, public_discovery
 from .checkpoint_store import CheckpointStore
 from .libtv_analyzer import LIBTV_CLI_PAGE, LibTVAuthManager
 from .model_providers import model_is_ready, normalize_model_config
@@ -261,12 +262,19 @@ def health():
     return jsonify(build_health_payload())
 
 
+def _local_model(config):
+    return bool(not config.get('model_api_key') and not config.get('model_config_error')
+                and normalize_shot_config(config)['engine'] == 'direct' and local_vision.vision_dir())
+
+
 def build_health_payload(config_override=None, runtime_override=None):
     """Build a credential-safe readiness payload for local and public workers."""
     current_config = dict(config_override) if config_override is not None else load_config()
     runtime = runtime_override or ('edgeone' if IS_EDGE_RUNTIME else 'local')
     mode = str(current_config.get('analysis_mode', 'pipeline')).lower()
     provider = current_config.get('model_provider', 'openai')
+    local = _local_model(current_config)
+    public_search = not current_config.get('rapidapi_key') and public_discovery.enabled()
     libtv_state = (
         {
             'state': 'local_only',
@@ -279,7 +287,7 @@ def build_health_payload(config_override=None, runtime_override=None):
     )
     readiness = {
         'libtv': bool(libtv_state.get('connected')),
-        'model': model_is_ready(current_config),
+        'model': local or model_is_ready(current_config),
     }
     shot_config = normalize_shot_config(current_config)
     shotloom_state = ShotLoomCoreAnalyzer(current_config).status()
@@ -290,7 +298,7 @@ def build_health_payload(config_override=None, runtime_override=None):
         })
     engine = shot_config['engine']
     engine_ready = {
-        'direct': bool(readiness['model'] and current_config.get('model_supports_vision')),
+        'direct': local or bool(readiness['model'] and current_config.get('model_supports_vision')),
         'auto': bool(shotloom_state.get('ready') or readiness['libtv']),
         'shotloom': bool(shotloom_state.get('ready')),
         'libtv': readiness['libtv'],
@@ -301,16 +309,17 @@ def build_health_payload(config_override=None, runtime_override=None):
     return {
         'status': 'ok',
         'runtime': runtime,
-        'keyword_search_provider': TikTokViralAnalyzer.SEARCH_PROVIDER,
-        'keyword_search_strategy': TikTokViralAnalyzer.SEARCH_STRATEGY,
-        'analysis_provider': provider,
+        'keyword_search_provider': 'public-index' if public_search else TikTokViralAnalyzer.SEARCH_PROVIDER,
+        'keyword_search_strategy': 'index-then-verify' if public_search else TikTokViralAnalyzer.SEARCH_STRATEGY,
+        'analysis_provider': 'local-qwen' if local else provider,
+        'vision_model': local_vision.MODEL if local else None,
         'analysis_ready': readiness.get(mode, False),
         'configuration_issues': {
             'model': str(current_config.get('model_config_error') or '')[:240],
         },
         'configured': {
             **readiness,
-            'keyword_search': bool(current_config.get('rapidapi_key')),
+            'keyword_search': public_search or bool(current_config.get('rapidapi_key')),
         },
         'shot': {
             'engine': engine,
@@ -346,7 +355,7 @@ def _create_ai_analyzer(current_config):
         model_base_url=current_config.get('model_base_url', ''),
         model_name=current_config.get('model_name', ''),
         video_cache_dir=current_config.get('video_cache_dir', './video_cache'),
-        tk_note_asr_backend=current_config.get('tk_note_asr_backend', 'auto'),
+        tk_note_asr_backend='none' if _local_model(current_config) else current_config.get('tk_note_asr_backend', 'auto'),
         tk_note_language=current_config.get('tk_note_language', 'auto'),
         tk_note_cookies_from_browser=current_config.get('tk_note_cookies_from_browser', ''),
         tk_note_proxy=current_config.get('tk_note_proxy', ''),
@@ -390,6 +399,9 @@ def build_analyze_response(config_override=None, max_videos=None):
             # 支持直接粘贴抖音/TikTok 链接；关键词则保留原有榜单搜索。
             tiktok = None
             media_urls = {}
+            search_term, notice = keyword, ''
+            if _local_model(current_config):
+                video_limit = min(2, video_limit)
             if is_video_url(keyword):
                 yield json.dumps({
                     'status': 'progress', 'stage': 'discovery', 'stage_status': 'skipped',
@@ -400,24 +412,31 @@ def build_analyze_response(config_override=None, max_videos=None):
             else:
                 yield json.dumps({
                     'status': 'progress', 'stage': 'discovery', 'stage_status': 'running',
-                    'stage_label': '正在从多个搜索源发现候选；空结果或故障会自动切换', 'stage_progress': 6,
+                    'stage_label': '正在搜索 TikTok 原帖，核实产品相关性和互动数据', 'stage_progress': 6,
                 }, ensure_ascii=False) + '\n'
-                if not current_config.get('rapidapi_key'):
+                if current_config.get('rapidapi_key'):
+                    tiktok = TikTokViralAnalyzer(current_config['output_dir'])
+                    tiktok.api_key = current_config['rapidapi_key']
+                    videos = tiktok.search_viral_videos(keyword, current_config['min_likes'], count=30)
+                    media_urls = {
+                        str(v.get('video_id') or ''): str(v.get('_media_transport_url') or '')
+                        for v in videos
+                        if v.get('video_id') and v.get('_media_transport_url')
+                    }
+                    video_data = [tiktok.extract_video_info(v) for v in videos]
+                elif public_discovery.enabled():
+                    video_limit = min(2, video_limit)
+                    video_data, search_term, notice = public_discovery.discover(
+                        keyword, 0 if data.get('include_below_minimum') is True else current_config['min_likes'],
+                        current_config['video_cache_dir'], bool(refresh),
+                    )
+                else:
                     yield json.dumps({
                         'status': 'error',
                         'message': 'TikTok 关键词发现尚未配置 RapidAPI Key；同一 Key 用于已订阅的多源搜索链，也可以直接粘贴视频链接',
                         'done': True,
                     }, ensure_ascii=False) + '\n'
                     return
-                tiktok = TikTokViralAnalyzer(current_config['output_dir'])
-                tiktok.api_key = current_config['rapidapi_key']
-                videos = tiktok.search_viral_videos(keyword, current_config['min_likes'], count=30)
-                media_urls = {
-                    str(v.get('video_id') or ''): str(v.get('_media_transport_url') or '')
-                    for v in videos
-                    if v.get('video_id') and v.get('_media_transport_url')
-                }
-                video_data = [tiktok.extract_video_info(v) for v in videos]
                 if target_video_id:
                     video_data = [
                         video for video in video_data
@@ -435,14 +454,6 @@ def build_analyze_response(config_override=None, max_videos=None):
                     for v in video_data
                     if v.get('source_url')
                 }
-                yield json.dumps({
-                    'status': 'progress', 'stage': 'discovery', 'stage_status': 'complete',
-                    'stage_label': (
-                        f"多源搜索已从 {len(set(tiktok.last_search_diagnostics.get('result_providers') or [])) or 1} 个来源"
-                        f"合并并筛选 {len(video_data)} 条候选视频"
-                    ),
-                    'stage_progress': 18,
-                }, ensure_ascii=False) + '\n'
 
             if not video_data:
                 message = tiktok.empty_result_message() if tiktok else '未找到相关视频'
@@ -457,7 +468,16 @@ def build_analyze_response(config_override=None, max_videos=None):
                     + item.get('shares', 0) * 2
                 )
 
+            found = len(video_data)
             video_data = sorted(video_data, key=hot_score, reverse=True)[:video_limit]
+            if not is_video_url(keyword):
+                fields = ('video_id', 'author', 'title', 'source_url', 'likes', 'views', 'duration', 'discovery_source')
+                yield json.dumps({
+                    'status': 'progress', 'stage': 'discovery', 'stage_status': 'complete',
+                    'stage_label': f'找到 {found} 条相关视频，正在分析其中 {len(video_data)} 条',
+                    'stage_progress': 18, 'query': search_term, 'notice': notice,
+                    'candidates': [{key: item.get(key) for key in fields} for item in video_data],
+                }, ensure_ascii=False) + '\n'
             target_product = str(product_name or (keyword if not is_video_url(keyword) else '')).strip()
             for item in video_data:
                 item['search_query'] = keyword if not is_video_url(keyword) else ''
@@ -573,6 +593,8 @@ def build_analyze_response(config_override=None, max_videos=None):
                 'message': safe_error_message(e, secrets),
                 'done': True,
             }
+            if isinstance(e, public_discovery.BelowMinimum):
+                error_payload['error_code'] = 'below_minimum'
             if isinstance(e, TikTokSearchChainError):
                 error_payload.update({
                     'error_code': e.error_code,

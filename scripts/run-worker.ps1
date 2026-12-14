@@ -24,6 +24,8 @@ $env:VIRALX_RATE_WINDOW_SECONDS = "3600"
 $env:VIRALX_RETENTION_HOURS = "24"
 $env:VIRALX_VIDEO_CACHE_DIR = Join-Path $projectRoot "cache\public-worker-media"
 $env:VIRALX_CACHE_DIR = Join-Path $projectRoot "cache\public-worker-model"
+$env:VIRALX_LOCAL_VISION_DIR = Join-Path $projectRoot "cache\local-vision"
+$env:VIRALX_PUBLIC_DISCOVERY = "1"
 
 & $stopperPath -ProjectRoot $projectRoot
 Start-Sleep -Seconds 1

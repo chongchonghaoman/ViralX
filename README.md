@@ -7,7 +7,7 @@
 
 <h1 align="center">把爆款拆到每一秒，把结论还给证据。</h1>
 
-<p align="center">丢进一条参考视频与产品卖点，直接换回带时间引用的拉片报告与逐镜复刻脚本。<br>Web 工作台 · Codex Agent Skill · 开源</p>
+<p align="center">输入产品关键词，自动找 TikTok 参考视频。对照原片的开头、节奏与构图，按你的卖点生成拍摄脚本。<br>Web 应用 · Codex Agent Skill · 开源</p>
 
 <p align="center">
   <a href="https://github.com/chongchonghaoman/ViralX/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/chongchonghaoman/ViralX/ci.yml?branch=main&style=flat-square&label=tests"></a>
@@ -18,7 +18,8 @@
 
 <p align="center">
   <a href="https://viralx.metrolabs.mobi">在线主页</a> ·
-  <a href="https://viralx.metrolabs.mobi/studio.html">免 Key 体验拉片工作台</a> ·
+  <a href="https://viralx.metrolabs.mobi/#analysis-studio">搜索 TikTok</a> ·
+  <a href="docs/public-discovery.md">公开搜索和本机模型</a> ·
   <a href="https://metrolabs.mobi/#/project/viralx">作品集案例</a> ·
   <a href="#前后对比与省掉的人工">前后对比</a> ·
   <a href="#我们怎么用-viralx-工作">工作方式</a> ·
@@ -63,11 +64,11 @@
 
 ### 01 · 给出参考来源和产品目标
 
-只需要准备两样东西：**一条 TikTok / 抖音视频链接（或本地 MP4 / 搜索关键词）**，以及 **你的产品名称与真实卖点**。
+输入产品关键词即可开始，例如“咖啡磨豆机”。填写真实卖点和用词限制，可以让脚本更贴近你的产品。已有原帖时，也可以直接粘贴 TikTok 或抖音链接。
 
 ### 02 · 等待自动采集、取证与复刻编排
 
-无论是点开网页工作台还是在 Codex 里调用 Skill，ViralX 都会按顺序完成原片下载校验、字幕 / 语音转写、时间戳抽帧与目标产品一致性核验。遇网络波动中断时保留检查点，重试无需重新下载原片。
+先列出入选的 TikTok 原帖，再通过 TK Note 取得视频。本机视觉模式只看按时间采样的画面，先记录观察结果，再结合卖点改编，不推断音频或评论。支持的分析方式取决于运行环境。
 
 ### 03 · 拿到报告直接进拍摄或团队协作
 
