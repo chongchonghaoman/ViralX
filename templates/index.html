@@ -9,19 +9,19 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>ViralX · 把爆款拆到每一秒</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.5.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.5.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.5.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.5.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='showcase.css', v='1.5.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.6.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.6.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.6.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.6.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='showcase.css', v='1.6.0') }}">
   <script defer src="{{ url_for('static', filename='vendor/marked@15.0.12/marked.min.js') }}" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
-  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.5.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js', v='1.5.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.5.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.5.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='vendor/gsap/DrawSVGPlugin.min.js', v='1.5.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='showcase.js', v='1.5.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='viralx.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.6.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js', v='1.6.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.6.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.6.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/DrawSVGPlugin.min.js', v='1.6.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='showcase.js', v='1.6.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='viralx.js', v='1.6.0') }}"></script>
 </head>
 <body>
   <a class="skip-link" href="#analysis-studio">跳到分析入口</a>
@@ -150,12 +150,12 @@
       <div class="results-list" id="results" aria-busy="false"></div>
     </section>
 
-    <section class="example-stage" id="evidence" aria-labelledby="evidence-title" data-samples="{{ url_for('static', filename='assets/viralx-examples.json', v='1.5.0') }}">
+    <section class="example-stage" id="evidence" aria-labelledby="evidence-title" data-samples="{{ url_for('static', filename='assets/viralx-examples.json', v='1.6.0') }}">
       <div class="sample-copy">
         <div class="chapter-head">
           <div>
             <p class="section-label">01 &nbsp; / &nbsp; 分镜示例</p>
-            <h2 id="evidence-title">每一镜，怎么拍？</h2>
+            <h2 id="evidence-title">跟着原片，逐镜拍。</h2>
           </div>
           <div class="sample-picker" role="group" aria-label="选择脚本示例">
             <button type="button" data-sample="coffee" aria-pressed="false">咖啡磨豆机</button>
@@ -182,6 +182,7 @@
               <p id="cut-idea"></p>
             </div>
             <dl class="cut-details">
+              <div class="cut-reference"><dt>原片参考</dt><dd id="cut-reference"></dd></div>
               <div><dt>机位与动作</dt><dd id="cut-action"></dd></div>
               <div><dt>口播</dt><dd id="cut-voice"></dd></div>
               <div><dt>屏幕字幕</dt><dd id="cut-caption"></dd></div>

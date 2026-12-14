@@ -150,9 +150,9 @@ class DiscoveryTests(TestCase):
         script["line2"] = "一甩全清，不沾不堵"
         script["shot2"] = "倒扣，粉屑自动滑落"
         brief = "可拆卸接粉杯，清洁方便。突出早晨。"
-        checked = shooting_plan._filming_plan("磨豆机", brief, local_vision._selling_point(brief),
-                                               script, 3, shooting_plan.shot_timing(15, 3))
-        self.assertEqual(checked[1]["line"], "可拆卸接粉杯，清洁方便")
+        checked = shooting_plan._filming_plan("磨豆机", local_vision._selling_point(brief),
+                                               script, [("杯子", "截图")] * 3, shooting_plan.shot_timing(15, 3))
+        self.assertNotIn("一甩全清", checked[1]["line"])
         self.assertNotIn("自动滑落", checked[1]["action"])
         self.assertEqual(local_vision._selling_point("有线供电，暖白光。不得宣传无线、免打孔。"), "有线供电，暖白光")
         self.assertEqual(local_vision._selling_point("禁止写成可充电，不能承诺免打孔"), "")
@@ -191,27 +191,92 @@ class DiscoveryTests(TestCase):
             self.assertTrue(all(b > a for a, b in schedule))
             self.assertEqual([s[1] for s in schedule[:-1]], [s[0] for s in schedule[1:]])
 
-    def test_detailed_script_rejects_false_magnetic_and_duplicate_takes(self):
-        result = {key: "磁吸键帽自动弹出" for key in shooting_plan.script_keys(9)}
-        sample = [("键盘桌面特写", f"[VIDEO:00:0{i}.000-00:0{i}.080]") for i in range(9)]
-        for cue, ending in [("手指放在键盘上", "答案是空格"), ("身后有电竞椅", "答案是 A")]:
-            result["frame1"] = cue
-            text = shooting_plan.render_script("磁轴键盘", "", "", result, sample, 62.5, "仅参考拍法")
-            self.assertNotIn("磁吸", text)
-            self.assertIn(ending, text)
-            self.assertNotIn("迟滞", text)
-            self.assertIn("无名指 A，食指 D" if "电竞" in cue else "字母键还是空格？", text)
+    def test_same_product_follows_each_source_and_preserves_original_order(self):
+        result = {k: "磁吸键帽自动弹出" for k in shooting_plan.script_keys(9)}
+        for cue, name in [("手持键盘包装盒，背景为显示器", "包装入画"), ("男子坐在电竞椅上", "人物入画")]:
+            frames = [cue] + ["双手打字，背景为显示器"] * 7 + ["黑屏"]
+            source = [(text, f"[VIDEO:00:0{i}.000-00:0{i}.080]") for i, text in enumerate(frames)]
+            text = shooting_plan.render_script("磁轴键盘", "", "", result, source, 62.5, "可见")
+            body, options = text.split("### 可选优化")
+            self.assertIn(f"#### 镜 01 · 0–6.9 秒 · {name}", body)
+            self.assertIn("#### 镜 09 · 55.6–62.5 秒 · 黑场", body)
+            self.assertIn("**原片参考** " + cue, body)
+            for forbidden in ("磁吸", "最强", "答案是", "猜", "盲听", "换向", "15 秒精剪版", "备选开场"):
+                self.assertNotIn(forbidden, text)
             for label in ("#### 镜 ", "**原片参考**", "**机位与动作**", "**口播**", "**声音**",
                           "**屏幕字幕**", "**剪辑要点**", "[VIDEO:"):
-                self.assertEqual(text.count(label), 9, label)
-            self.assertIn("15 秒精剪版", text)
-            self.assertEqual(len({s for s in text.splitlines() if s.startswith("- **机位与动作**")}), 9)
+                self.assertEqual(body.count(label), 9, label)
+            self.assertLessEqual(options.count("> **镜"), 2)
+            self.assertIn("> **镜", options)
+            self.assertNotIn("**屏幕字幕**", options)
+            self.assertNotIn("试录两秒", body)
 
-    def test_short_source_carries_dialogue_across_shots(self):
-        result = {key: "轻按无线遥控按钮" for key in shooting_plan.script_keys(9)}
-        text = shooting_plan.render_script("照画灯", "有线供电，暖白光", "有线供电，暖白光", result,
-                                           [("墙上的画", "截图")] * 9, 12, "仅参考拍法")
-        self.assertNotIn("遥控", text)
-        self.assertIn("镜 04–06 连读", text)
+    def test_reference_groups_preserve_first_last_and_internal_cut_points(self):
+        starts = [0, .7, 1.2, 2, 3, 3.5, 5.6, 6, 6.9, 7.8, 10.2, 12, 14]
+        groups = shooting_plan.reference_groups(20, starts)
+        self.assertEqual(len(groups), 9)
+        self.assertEqual(groups[0], [0, .7])
+        self.assertEqual(groups[-1], [14, 20])
+        self.assertEqual([t for group in groups for t in group[:-1]], starts)
+        self.assertEqual(shooting_plan.reference_groups(10, [0, 11]), [])
+        timing = shooting_plan.shot_timing(20, len(groups), [g[0] for g in groups])
+        self.assertEqual(timing[0], (0, .7))
+        self.assertEqual(timing[-1], (14, 20))
+        self.assertEqual(shooting_plan.shot_timing(12, 3, [0, 1.18, 9.1]),
+                         [(0, 1.2), (1.2, 9.1), (9.1, 12)])
+
+    def test_timed_speech_is_scoped_to_its_shot_and_unverified_claims_are_not_transferred(self):
+        data = [{"start": 4.2, "end": 6, "text": "Brand Pro X"},
+                {"start": .1, "end": 1.9, "text": "How are they strafing?"},
+                {"start": 8, "end": 9, "text": "[Music]"},
+                {"start": 15, "end": 30, "text": "out of range"}, {"bad": 123}]
+        (self.root / "segments.json").write_text(json.dumps(data), encoding="utf-8")
+        self.assertFalse(local_vision._timed_speech(self.root / "other.mp4", 12))
+        speech = local_vision._timed_speech(self.root / "source.mp4", 12)
+        timing = shooting_plan.shot_timing(12, 3)
+        result = {k: "Brand Pro X 拥有快速触发" for k in shooting_plan.script_keys(3, True)}
+        result["transcript"] = local_vision._dialogue_by_group(timing, speech)
+        self.assertEqual(result["transcript"], ["How are they strafing?", "Brand Pro X", ""])
+        result["line3"] = "继续看这双手。"
+        source = [("手在键盘上", "截图")] * 3
+        shots = shooting_plan._filming_plan("磁轴键盘", "", result, source, timing)
+        self.assertIn("换向", shots[0]["line"])
+        self.assertNotIn("换向", shots[1]["line"])
+        self.assertEqual(shots[2]["line"], "")
+        for shot in shots:
+            for key in ("name", "line", "action", "caption", "sound"):
+                self.assertNotIn("Brand", shot[key])
+                self.assertNotIn("快速触发", shot[key])
+
+    def test_key_sequence_comes_from_actual_subtitles_including_reversed_order(self):
+        focus = shooting_plan._spoken_focus
+        self.assertIsNone(focus("pressing A", "手在键盘上", "磁轴键盘"))
+        self.assertIsNone(focus("pressing D then switch to pressing A", "纸盒", "照画灯"))
+        for a, b in (("D", "A"), ("A", "D"), ("Q", "E")):
+            chosen = focus(f"switch to pressing {b}", "手在键盘上", "磁轴键盘", f"pressing {a}")
+            self.assertEqual(chosen[2], f"从 {a} 换到 {b}")
+
+    def test_unrelated_video_only_lends_its_composition(self):
+        result = {k: "示范原片中的搅拌动作" for k in shooting_plan.script_keys(3)}
+        result["match"] = "not_visible"
+        source = [("搅拌器近景", "截图")] * 3
+        shots = shooting_plan._filming_plan("桌灯", "", result, source, shooting_plan.shot_timing(12, 3))
+        self.assertTrue(all("桌灯" in item["action"] and "搅拌" not in item["action"] for item in shots))
+
+    def test_unknown_control_is_only_in_the_observation(self):
+        result = {key: "轻按无线遥控按钮" for key in shooting_plan.script_keys(3)}
+        source = [("双手持灯体", "截图"), ("手持遥控器，背景是沙发", "截图"), ("墙上的画", "截图")]
+        text = shooting_plan.render_script("照画灯", "有线供电，暖白光", "有线供电，暖白光",
+                                           result, source, 12, "仅参考拍法")
+        self.assertIn("**原片参考** 手持遥控器", text)
+        self.assertEqual(text.count("遥控"), 1)
+        self.assertIn("空手指向产品", text)
         self.assertIn("有线供电，暖白光", text)
         self.assertNotIn("15 秒精剪版", text)
+
+    def test_long_prompt_echo_cannot_be_mistaken_for_the_response(self):
+        answer = {key: "正常文案" for key in shooting_plan.script_keys(3)}
+        answer["match"] = "visible"
+        with patch.object(local_vision.subprocess, "run") as run:
+            run.return_value.stdout = ('> {"素材": "not closed ... (truncated)\n' + json.dumps(answer)).encode()
+            self.assertEqual(local_vision._generate(self.root, self.root, "brief", tuple(answer)), answer)

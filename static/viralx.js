@@ -435,6 +435,43 @@
     return /^#\s+\S/.test(report) ? report : `# ${title}\n\n${report}`;
   }
 
+  function markReferenceSections(content) {
+    // Decorate the sanitized document. Source view and downloaded Markdown keep
+    // the original evidence tags for downstream tools.
+    content.querySelectorAll("h3").forEach((heading) => {
+      if (heading.textContent.trim() !== "可选优化") return;
+      const aside = document.createElement("aside");
+      aside.className = "script-options";
+      aside.setAttribute("aria-label", "可选优化，独立于复刻主稿");
+      heading.before(aside);
+      aside.append(heading);
+      const hint = document.createElement("p");
+      hint.textContent = "仅供拍摄时参考，不计入分镜、口播或字幕。";
+      aside.append(hint);
+      while (aside.nextElementSibling && !aside.nextElementSibling.matches("h1,h2,h3,h4")) {
+        aside.append(aside.nextElementSibling);
+      }
+    });
+    content.querySelectorAll("li > strong:first-child").forEach((label) => {
+      const row = label.parentElement;
+      if (label.textContent === "口播") row.classList.add("voice-line");
+      if (!["原片参考", "原片字幕大意"].includes(label.textContent)) return;
+      row.classList.add("reference-evidence");
+      const body = document.createElement("span");
+      const raw = row.textContent.slice(label.textContent.length).trim();
+      const times = [...raw.matchAll(/\[VIDEO:([\d:.]+)-([\d:.]+)\]/g)];
+      body.textContent = raw.replace(/\s*\[(?:VIDEO:[\d:.\-]+|TK:transcript)\]/g, "");
+      for (const [tag, time] of times) {
+        const stamp = document.createElement("span");
+        stamp.className = "source-time";
+        stamp.title = tag;
+        stamp.textContent = time;
+        body.append(stamp);
+      }
+      row.replaceChildren(label, body);
+    });
+  }
+
   function buildReportOutline(modalContent, isScript) {
     const outline = byId("report-outline");
     outline.replaceChildren();
@@ -453,6 +490,10 @@
       button.type = "button";
       const number = document.createElement("span");
       number.textContent = shot ? shot[1] : isScript ? "·" : sectionNumber;
+      if (heading.closest(".script-options")) {
+        button.className = "outline-options";
+        number.textContent = "+";
+      }
       button.append(number, shot ? shot[3] : heading.textContent);
       if (shot) {
         button.className = "outline-shot";
@@ -478,7 +519,8 @@
   }
 
   function subtitleTrack(markdown) {
-    const blocks = markdown.split(/^#### 镜 \d+ · /m).slice(1);
+    const [mainScript] = markdown.split(/^###\s+可选优化\s*$/m, 1);
+    const blocks = mainScript.split(/^#### 镜 \d+ · /m).slice(1);
     const cues = [];
     let previous = 0;
     for (const block of blocks) {
@@ -548,10 +590,8 @@
     });
     const isScript = title === "复刻脚本";
     modal.classList.toggle("shooting-script", isScript);
+    markReferenceSections(modalContent);
     buildReportOutline(modalContent, isScript);
-    if (isScript) modalContent.querySelectorAll("li > strong:first-child").forEach(label => {
-      if (label.textContent === "口播") label.parentElement.classList.add("voice-line");
-    });
     modalContent.scrollTop = 0;
     byId("report-outline").scrollTop = 0;
     byId("report-outline").scrollLeft = 0;

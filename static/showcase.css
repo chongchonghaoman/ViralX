@@ -43,6 +43,39 @@
 .remake-script .analysis-btn:hover { background: var(--color-accent); color: var(--color-ink); }
 .shooting-script .modal-content > p:first-child { text-wrap: balance; letter-spacing: -.015em; }
 
+/* Keep the reference, the shooting script and optional notes distinct. */
+.modal-content .reference-evidence .source-time {
+  display: inline-block; margin-inline-start: .5em; padding: .1em .35em; border-radius: .2em; background: #fff; white-space: nowrap;
+  color: var(--color-ink-2); font: .82em var(--mono); font-variant-numeric: tabular-nums;
+}
+.shooting-script .modal-content .shooting-heading + ul > li.reference-evidence {
+  background: #efefef; color: var(--color-ink-2); font-size: .94rem; padding: .7rem .95rem;
+}
+.modal-content .script-options {
+  margin: 2.25rem 0 .75rem; padding: clamp(1rem,2vw,1.5rem); border-radius: var(--radius-sm);
+  background-color: #e6f6fa; border-left: 3px solid var(--color-accent); color: #163840;
+}
+.modal-content .script-options h3 {
+  margin: 0; padding: 0; border: 0; color: inherit; font-size: 1.12rem; scroll-margin-top: 1.5rem;
+}
+.modal-content .script-options > p:first-of-type {
+  margin: .32rem 0 .9rem; color: #395b64; font-size: .93rem;
+}
+.modal-content .script-options blockquote {
+  max-width: none; margin: 0; padding: .72rem 0; background: none; color: inherit; font-style: normal;
+  border: 0; border-top: 1px solid #bbdce3;
+}
+.modal-content .script-options blockquote:last-child { padding-bottom: 0; }
+.modal-content .script-options blockquote p { margin: 0; line-height: 1.7; }
+.modal-content .script-options blockquote strong:first-child { margin-inline-end: .45rem; color: #175968; }
+.shooting-script .report-outline .outline-options {
+  background-color: #e6f6fa; color: #175968; border-color: #bbdce3;
+}
+.shooting-script .report-outline .outline-options[aria-current] { border-color: #4693a4; }
+@media (min-width: 64rem) {
+  .shooting-script .report-outline .outline-options { margin-block-start: .75rem; }
+}
+
 /* The product-led chapter pairs a real script with its portrait deck. */
 .example-stage, .process {
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
@@ -102,6 +135,7 @@
 .cut-details > div {
   display: grid; grid-template-columns: 6.6em 1fr; line-height: 1.65; padding: .65rem 0; border-top: 1px solid var(--color-rule);
 }
+.cut-details > .cut-reference { background: var(--color-paper); padding-inline: .65rem; }
 .cut-details dt { color: var(--color-muted); font-size: .94em; }
 .cut-details dd { margin: 0; color: var(--color-ink-2); }
 .example-foot { flex-wrap: wrap; gap: .3rem 1rem; margin-top: .8rem; color: var(--color-muted); font-size: .8rem; }

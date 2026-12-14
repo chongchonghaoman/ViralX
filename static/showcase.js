@@ -3,7 +3,8 @@
 
   // Read the same timecodes, actions and voice lines that the user downloads.
   function parseScript(markdown) {
-    const [intro, ...sections] = markdown.split(/^#### 镜 /m);
+    const [mainScript] = markdown.split(/^###\s+可选优化\s*$/m, 1);
+    const [intro, ...sections] = mainScript.split(/^#### 镜 /m);
     const shots = sections.map((section) => {
       const [heading, ...lines] = section.split("\n");
       const [number, time, title] = heading.split(" · ");
@@ -110,6 +111,7 @@
       document.getElementById("cut-time").textContent = time;
       document.getElementById("cut-title").textContent = title;
       document.getElementById("cut-idea").textContent = script.idea;
+      document.getElementById("cut-reference").textContent = (fields["原片参考"] || "").replace(/\s*\[VIDEO:[^\]]+\]/g, "");
       document.getElementById("cut-action").textContent = fields["机位与动作"];
       document.getElementById("cut-voice").textContent = fields["口播"];
       document.getElementById("cut-caption").textContent = fields["屏幕字幕"];

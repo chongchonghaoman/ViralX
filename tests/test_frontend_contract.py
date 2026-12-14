@@ -219,7 +219,7 @@ class FrontendContractTests(unittest.TestCase):
     def test_edgeone_builder_rewrites_versioned_subscription_assets(self):
         home_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.home))
         settings_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.settings))
-        self.assertEqual(home_versions, {"1.5.0"})
+        self.assertEqual(home_versions, {"1.6.0"})
         self.assertEqual(settings_versions, home_versions)
         self.assertIn("const renderStaticUrls", self.build_js)
         self.assertIn('`/static/${filename}${version ? `?v=${version}` : ""}`', self.build_js)
@@ -238,7 +238,13 @@ class FrontendContractTests(unittest.TestCase):
         self.assertEqual(set(scripts), set(re.findall(r'data-reel="(\w+)"', self.home)))
         self.assertEqual(set(scripts), set(re.findall(r'data-sample="(\w+)"', self.home)))
         for key, script in scripts.items():
-            shots = script.split("#### 镜 ")[1:]
+            main, notes = script.split("### 可选优化")
+            self.assertNotIn("备选开场", main)
+            self.assertIn("> **镜 ", notes)
+            self.assertNotIn("**屏幕字幕**", notes)
+            self.assertIn("script-options", self.home_js)
+            self.assertIn('id="cut-reference"', self.home)
+            shots = main.split("#### 镜 ")[1:]
             self.assertEqual(len(shots), 9, key)
             end = 0
             for index, shot in enumerate(shots, 1):
@@ -249,7 +255,7 @@ class FrontendContractTests(unittest.TestCase):
                 self.assertGreater(stop, start)
                 end = stop
                 self.assertTrue(title)
-                for label in ("机位与动作", "口播", "屏幕字幕", "剪辑要点"):
+                for label in ("原片参考", "机位与动作", "口播", "屏幕字幕", "剪辑要点"):
                     self.assertIn(f"**{label}** ", shot)
             self.assertIn(f" · {end:g} 秒 · ", script.splitlines()[0])
         self.assertIn("openScript(selected().markdown)", self.showcase)

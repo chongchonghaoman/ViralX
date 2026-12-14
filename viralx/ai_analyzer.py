@@ -188,7 +188,8 @@ class OpenAICompatibleAnalyzer:
             value = default
         return max(minimum, min(value, maximum))
 
-    def extract_frames(self, video_path: str, output_dir: str = None, max_frames: int = 64) -> list:
+    def extract_frames(self, video_path: str, output_dir: str = None, max_frames: int = 64,
+                       sample_times: list[float] | None = None) -> list:
         """Extract a timeline-wide fallback sample instead of the first few frames."""
         if output_dir is None:
             source_key = hashlib.sha256(str(Path(video_path).resolve()).encode("utf-8")).hexdigest()[:12]
@@ -206,6 +207,12 @@ class OpenAICompatibleAnalyzer:
             # which original frame survived, particularly on variable-rate input.
             step = max(0.5, duration / max_frames) if duration else 1.0
             select = f"select='isnan(prev_selected_t)+gte(t,({step:.8f}*selected_n))'"
+            if sample_times:
+                # Select the first real frame at or after each requested position.
+                targets = [float(t) for t in sample_times[:max_frames]]
+                select = "select='" + "+".join(f"eq(selected_n,{i})*gte(t,{t:.6f})"
+                                               for i, t in enumerate(targets)) + "'"
+                max_frames = len(targets)
             cmd = [
                 "ffmpeg", "-nostats", "-i", video_path, "-map", "0:v:0", "-an",
                 "-vf", f"{select},showinfo,scale='min(960,iw)':-2",
@@ -1690,7 +1697,7 @@ class AIAnalyzer:
                 **acquisition_details,
             }
 
-        emit('final-analysis', 'running', 'Qwen3-VL 正在分析原片画面并改编脚本' if self.local_vision
+        emit('final-analysis', 'running', 'Qwen3-VL 正在对照原片编写复刻脚本' if self.local_vision
              else f'{self.model_provider} 正在读取原视频并进行证据终审', 86)
         try:
             final_analysis = self.model_analyzer.analyze(video_data, video_file_path)
@@ -2118,8 +2125,11 @@ class AIAnalyzer:
 
 逐段表格必须包含：原片时间段与引用、目标片时间段、镜头景别与机位/运镜、画面动作、目标产品替换、台词/字幕、声音、光线/视觉效果、转场、CTA、执行备注。
 
-## 执行检查
-列出拍摄前必须补齐的产品资料，以及与原片相比的所有必要偏差。"""
+### 执行检查
+列出拍摄前必须补齐的产品资料，以及与原片相比的所有必要偏差。不要加入创意改写、新开场或额外的互动话术。
+
+### 可选优化
+如有必要，稿末用独立引用块（每条以 > 开头）给出至多两条标明对应镜号的实拍微调。不要把建议写入逐镜执行表、台词或字幕。没有依据时省略本节。"""
 
         try:
             msg = self.client.messages.create(
