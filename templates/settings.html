@@ -4,17 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#EDEDED">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>ViralX · 设置</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.4.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.4.0') }}">
-  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.4.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.4.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='settings.js', v='1.4.0') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.5.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.5.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.5.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.5.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.5.0') }}">
+  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='settings.js', v='1.5.0') }}"></script>
 </head>
 <body class="settings-page">
   <a class="skip-link" href="#settings-form">跳到设置表单</a>

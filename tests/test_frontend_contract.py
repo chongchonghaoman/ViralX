@@ -1,3 +1,4 @@
+import json
 import re
 import unittest
 from pathlib import Path
@@ -13,6 +14,8 @@ class FrontendContractTests(unittest.TestCase):
         cls.settings = (ROOT / "templates" / "settings.html").read_text(encoding="utf-8")
         cls.home_js = (ROOT / "static" / "viralx.js").read_text(encoding="utf-8")
         cls.home_css = (ROOT / "static" / "viralx.css").read_text(encoding="utf-8")
+        cls.showcase_css = (ROOT / "static" / "showcase.css").read_text(encoding="utf-8")
+        cls.showcase = (ROOT / "static" / "showcase.js").read_text(encoding="utf-8")
         cls.settings_js = (ROOT / "static" / "settings.js").read_text(encoding="utf-8")
         cls.runtime_config_js = (ROOT / "static" / "runtime-config.js").read_text(encoding="utf-8")
         cls.cloud_config_js = (ROOT / "static" / "cloud-config.js").read_text(encoding="utf-8")
@@ -160,10 +163,18 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("直链分析已经就绪", self.home_js)
         self.assertNotIn("Boolean(data.analysis_ready && data.configured?.keyword_search)", self.home_js)
 
-    def test_motion_is_concentrated_instead_of_repeating_on_every_story_section(self):
-        self.assertIn('document.querySelectorAll("[data-motion]")', self.home_js)
-        self.assertNotIn('window.gsap.utils.toArray(".story-section")', self.home_js)
-        self.assertIn('window.gsap.from(".waveform i"', self.home_js)
+    def test_motion_respects_preferences_and_uses_local_scripts(self):
+        for plugin in ("gsap", "ScrollTrigger", "DrawSVGPlugin"):
+            path = f"vendor/gsap/{plugin}.min.js"
+            self.assertIn(path, self.home)
+            self.assertTrue((ROOT / "static" / path).is_file())
+        self.assertIn('gsap.matchMedia()', self.showcase)
+        self.assertIn('(prefers-reduced-motion: no-preference)', self.showcase)
+        self.assertIn('"(prefers-reduced-motion: reduce)"', self.home_js)
+        self.assertIn('@media (prefers-reduced-motion: reduce)', self.home_css)
+        self.assertIn("scrollTrigger:", self.showcase)
+        self.assertIn("drawSVG:", self.showcase)
+        self.assertNotIn("https://cdn.jsdelivr.net", self.home)
 
     def test_hosted_settings_hide_links_to_owner_only_sections(self):
         self.assertIn('<a href="#advanced" data-server-owner-only>高级设置</a>', self.settings)
@@ -208,7 +219,7 @@ class FrontendContractTests(unittest.TestCase):
     def test_edgeone_builder_rewrites_versioned_subscription_assets(self):
         home_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.home))
         settings_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.settings))
-        self.assertEqual(home_versions, {"1.4.0"})
+        self.assertEqual(home_versions, {"1.5.0"})
         self.assertEqual(settings_versions, home_versions)
         self.assertIn("const renderStaticUrls", self.build_js)
         self.assertIn('`/static/${filename}${version ? `?v=${version}` : ""}`', self.build_js)
@@ -222,17 +233,38 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('"/studio.html"', self.home)
         self.assertIn('"assets/viralx-gallery.mp4"', self.build_js)
 
-    def test_evidence_story_does_not_fragment_on_ultrawide_screens(self):
-        self.assertIn('id="evidence-title">从看见视频，到看见结构。</h2>', self.home)
-        self.assertIn("@media (min-width: 100rem)", self.home_css)
-        self.assertIn("124rem", self.home_css)
-        self.assertIn("grid-template-columns: minmax(36rem, 0.76fr) minmax(64rem, 1.34fr);", self.home_css)
-        self.assertIn("background: var(--color-ink);", self.home_css)
+    def test_example_preview_and_full_script_use_the_same_nine_shots(self):
+        scripts = json.loads((ROOT / "static/assets/viralx-examples.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(scripts), set(re.findall(r'data-reel="(\w+)"', self.home)))
+        self.assertEqual(set(scripts), set(re.findall(r'data-sample="(\w+)"', self.home)))
+        for key, script in scripts.items():
+            shots = script.split("#### 镜 ")[1:]
+            self.assertEqual(len(shots), 9, key)
+            end = 0
+            for index, shot in enumerate(shots, 1):
+                number, timecode, title = shot.splitlines()[0].split(" · ")
+                self.assertEqual(int(number), index)
+                start, stop = map(float, timecode.removesuffix(" 秒").split("–"))
+                self.assertEqual(start, end)
+                self.assertGreater(stop, start)
+                end = stop
+                self.assertTrue(title)
+                for label in ("机位与动作", "口播", "屏幕字幕", "剪辑要点"):
+                    self.assertIn(f"**{label}** ", shot)
+            self.assertIn(f" · {end:g} 秒 · ", script.splitlines()[0])
+        self.assertIn("openScript(selected().markdown)", self.showcase)
+        self.assertIn("duration = end - start", self.showcase)
+        self.assertIn("playback?.pause()", self.showcase)
+        self.assertIn("document.hidden", self.showcase)
+        self.assertNotIn("/api/analyze", self.showcase)
 
-    def test_hero_visual_preserves_the_complete_artwork(self):
-        self.assertIn("object-fit: contain;", self.home_css)
-        self.assertIn("clip-path: none;", self.home_css)
-        self.assertIn('(min-width: 52rem) 36rem', self.home)
+    def test_search_precedes_examples_on_mobile_and_results_stay_near_input(self):
+        self.assertLess(self.home.index('id="keyword"'), self.home.index('class="showcase"'))
+        self.assertIn(".example-stage { display: flex; flex-direction: column;", self.showcase_css)
+        self.assertIn('class="pipeline-panel" hidden', self.home)
+        self.assertIn('class="reel-controls"', self.home)
+        self.assertIn('event.key !== "ArrowLeft"', self.showcase)
+        self.assertIn('deck.addEventListener("touchend"', self.showcase)
 
     def test_production_deploy_requires_a_worker_for_same_origin_job_relay(self):
         self.assertIn("VIRALX_PUBLIC_API_BASE_URL", self.deploy_guard_js)
@@ -279,7 +311,7 @@ class FrontendContractTests(unittest.TestCase):
 
     def test_analysis_results_are_adjacent_and_revealed_once(self):
         self.assertIn('id="results-zone"', self.home)
-        self.assertLess(self.home.index('id="results-zone"'), self.home.index('class="signal-strip"'))
+        self.assertLess(self.home.index('id="results-zone"'), self.home.index('id="evidence"'))
         self.assertIn('id="results" aria-busy="false"', self.home)
         self.assertIn("let resultRevealHandled = false;", self.home_js)
         self.assertIn('function revealFirstResult()', self.home_js)
@@ -368,6 +400,40 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('window.location.assign("/#analysis-studio")', self.settings_js)
         self.assertIn("新标签页不会共享 Key", self.settings_js)
         self.assertIn("新标签页不会共享 Key", self.home_js)
+
+    def test_showcase_assets_are_built(self):
+        for name in ("viralx-keys.webp", "viralx-coffee.webp", "viralx-gallery.webp"):
+            with self.subTest(name=name):
+                asset = ROOT / "static" / "assets" / name
+                self.assertTrue(asset.is_file())
+                self.assertLess(asset.stat().st_size, 250_000)
+                self.assertIn(name, self.home)
+                self.assertIn(name, self.build_js)
+        self.assertIn('"viralx-examples.json"', self.build_js)
+        self.assertIn('"showcase.js"', self.build_js)
+        self.assertIn('join(publicStatic, "vendor")', self.build_js)
+
+    def test_existing_fonts_load_from_local_unicode_ranges(self):
+        for family in ("hanken-grotesk", "noto-sans-sc"):
+            css = f"vendor/{family}/index.css"
+            for page in (self.home, self.settings):
+                self.assertIn(css, page)
+                self.assertNotIn("fonts.googleapis.com", page)
+            path = ROOT / "static" / css
+            files = re.findall(r"url\(\./([^)]+\.woff2)\)", path.read_text(encoding="utf-8"))
+            self.assertTrue(files)
+            for filename in files:
+                self.assertTrue((path.parent / filename).is_file(), filename)
+            self.assertTrue((path.parent / "LICENSE").is_file())
+
+    def test_brand_and_search_are_preserved_before_the_example_deck(self):
+        self.assertIn('class="brand__spark"', self.home)
+        self.assertIn("把爆款拆到每一秒", self.home)
+        self.assertIn("viralx-title-shuei-wide.svg", self.home)
+        self.assertIn("viralx-title-shuei-stacked.webp", self.home)
+        self.assertNotIn(".brand__spark", self.showcase_css)
+        self.assertLess(self.home.index('id="results-zone"'), self.home.index('class="showcase"'))
+        self.assertIn('"showcase.css"', self.build_js)
 
     def test_responsive_hero_assets_are_built(self):
         png = ROOT / "static" / "assets" / "viralx-signal-orbit.png"

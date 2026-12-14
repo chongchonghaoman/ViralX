@@ -5,18 +5,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#EDEDED">
   <meta name="description" content="输入产品关键词，ViralX 自动搜索 TikTok 参考视频，筛选原帖，参考画面和节奏生成产品拍摄脚本。">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>ViralX · 把爆款拆到每一秒</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.4.0') }}">
-  <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" integrity="sha384-P8VzCVnT9NBUkMrpcIZrJbA7EBjJvh/fJS6PmP+4nLIM284DtsImIv8D0fFjIkeh" crossorigin="anonymous"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.4.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.4.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='viralx.js', v='1.4.0') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.5.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.5.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.5.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.5.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='showcase.css', v='1.5.0') }}">
+  <script defer src="{{ url_for('static', filename='vendor/marked@15.0.12/marked.min.js') }}" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/DrawSVGPlugin.min.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='showcase.js', v='1.5.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='viralx.js', v='1.5.0') }}"></script>
 </head>
 <body>
   <a class="skip-link" href="#analysis-studio">跳到分析入口</a>
@@ -29,10 +34,10 @@
           <span>ViralX</span>
         </a>
         <nav class="desktop-nav" aria-label="主导航">
-          <a href="#method">方法</a>
-          <a href="#evidence">证据</a>
-          <a href="#workflow-title">流程</a>
-          <a href="#results-title">记录</a>
+          <a href="#evidence">分镜示例</a>
+          <a href="#method">分析流程</a>
+          <a href="/studio.html">本地视频</a>
+          <a href="#results-zone" id="results-nav" hidden>分析结果</a>
         </nav>
       </div>
       <div class="nav-actions">
@@ -76,12 +81,13 @@
         <div class="source-row">
           <div class="source-field">
             <label for="keyword" class="visually-hidden">产品关键词或视频链接</label>
-            <input type="text" id="keyword" name="keyword" enterkeyhint="search" autocomplete="off" aria-describedby="source-help" placeholder="输入产品词，如照画灯、coffee grinder">
+            <input type="text" id="keyword" name="keyword" enterkeyhint="search" autocomplete="off" aria-describedby="source-help source-error" placeholder="输入产品词或粘贴视频链接">
             <small class="source-help" id="source-help">支持中英文关键词，也可以直接粘贴 TikTok 或抖音链接。</small>
           </div>
           <button class="btn btn-primary" id="analyze-btn" type="button">检查运行环境</button>
         </div>
 
+        <p id="source-error" role="alert" hidden>请先输入产品关键词，也可以粘贴 TikTok 或抖音链接。</p>
         <div class="source-tools">
           <details class="remake-options">
             <summary>补充你的产品和卖点（选填）</summary>
@@ -101,14 +107,19 @@
 
         <div class="cached-topics">
           <span>一键试搜</span>
+          <button class="keyword-item" type="button" data-example="磁轴键盘">磁轴键盘</button>
           <button class="keyword-item" type="button" data-example="咖啡磨豆机">咖啡磨豆机</button>
           <button class="keyword-item" type="button" data-example="照画灯">照画灯</button>
           <div class="keyword-list" id="keywords-list" aria-live="polite"></div>
+          <a class="preview-shortcut" href="#evidence">
+            <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 8v4M7 4v12M12 1v18M17 5v10M22 8v4"/></svg>
+            分镜示例 ↓
+          </a>
         </div>
 
-        <div class="pipeline-panel" aria-labelledby="pipeline-title">
+        <div class="pipeline-panel" hidden aria-labelledby="pipeline-title">
           <div class="pipeline-head">
-            <h3 id="pipeline-title">分析进度</h3>
+            <h3 id="pipeline-title">分析进度</h3><strong id="progress-number">0%</strong>
             <span id="progress-label" aria-live="polite">等待输入关键词</span>
           </div>
           <div class="progress-track" role="progressbar" aria-label="分析进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -128,7 +139,7 @@
       </section>
     </section>
 
-    <section class="results-zone story-section" id="results-zone" aria-labelledby="results-title">
+    <section class="results-zone story-section" id="results-zone" hidden aria-labelledby="results-title">
       <div class="results-heading">
         <div>
           <p class="section-label">本次输出</p>
@@ -136,87 +147,117 @@
         </div>
         <span class="result-count" id="result-count" aria-live="polite">等待输入</span>
       </div>
-      <div class="results-list" id="results" aria-busy="false">
-        <section class="empty-state" aria-labelledby="empty-title">
+      <div class="results-list" id="results" aria-busy="false"></div>
+    </section>
+
+    <section class="example-stage" id="evidence" aria-labelledby="evidence-title" data-samples="{{ url_for('static', filename='assets/viralx-examples.json', v='1.5.0') }}">
+      <div class="sample-copy">
+        <div class="chapter-head">
           <div>
-            <h3 id="empty-title">输入产品词，就能开始找参考。</h3>
-            <p>筛选结果会先列出作者、点赞量和 TikTok 原帖。分析完成后，就能对照原片查看取景建议和口播脚本。</p>
-            <button class="empty-action" id="focus-source" type="button">输入关键词</button>
+            <p class="section-label">01 &nbsp; / &nbsp; 分镜示例</p>
+            <h2 id="evidence-title">每一镜，怎么拍？</h2>
           </div>
-          <div class="empty-proof" aria-label="空状态下的输出说明">
-            <span>输入</span><strong>产品词，可附上卖点</strong>
-            <span>筛选</span><strong>产品相关性与互动表现</strong>
-            <span>输出</span><strong>原帖、参考拍法与脚本</strong>
+          <div class="sample-picker" role="group" aria-label="选择脚本示例">
+            <button type="button" data-sample="coffee" aria-pressed="false">咖啡磨豆机</button>
+            <button type="button" data-sample="keys" aria-pressed="true">磁轴键盘</button>
+            <button type="button" data-sample="light" aria-pressed="false">照画灯</button>
           </div>
-        </section>
-      </div>
-    </section>
-
-    <div class="signal-strip" aria-label="ViralX 分析流程">
-      <div class="signal-strip__track">
-        <span>来源</span><i></i><span>证据</span><i></i><span>镜头</span><i></i><span>声音</span><i></i><span>脚本</span><i></i>
-        <span>来源</span><i></i><span>证据</span><i></i><span>镜头</span><i></i><span>声音</span><i></i><span>脚本</span>
-      </div>
-    </div>
-
-    <section class="manifesto story-section" id="method" aria-labelledby="manifesto-title">
-      <p class="section-label">分析方法</p>
-      <h2 id="manifesto-title">不是凭感觉猜。<br>每个结论，都能回到证据。</h2>
-      <p>先保存原片、元数据、字幕与评论，再把开场钩子、镜头切换、声音节拍和转化动作放回同一条时间线。</p>
-    </section>
-
-    <section class="evidence-stage story-section" id="evidence" aria-labelledby="evidence-title">
-      <header class="stage-intro">
-        <p class="section-label">证据时间线</p>
-        <h2 id="evidence-title">从看见视频，到看见结构。</h2>
-      </header>
-
-      <div class="evidence-demo" aria-label="分析时间线示意">
-        <div class="demo-topline">
-          <span>00:00 — 00:18</span>
-          <span>TK NOTE + SOURCE VIDEO</span>
         </div>
-        <div class="frame-row" aria-hidden="true">
-          <div class="frame frame--lime"><span>HOOK</span></div>
-          <div class="frame frame--ink"><span>PROOF</span></div>
-          <div class="frame frame--coral"><span>TURN</span></div>
-          <div class="frame frame--cream"><span>CTA</span></div>
+        <div class="example-body" hidden>
+          <div class="playbar" hidden>
+            <button type="button" id="play-cuts" aria-pressed="false">
+              <svg class="icon play" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 12 8-12 8z" fill="currentColor"/></svg><svg class="icon pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg>
+              <span>播放分镜</span>
+            </button>
+            <span class="cut-clock" aria-hidden="true"></span>
+          </div>
+          <div class="cut-track">
+            <svg viewBox="0 0 900 3" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1.5 H900" stroke-width="3"/></svg>
+            <div class="cut-list" role="group" aria-label="选择镜头"></div>
+          </div>
+          <div class="cut-view" aria-live="polite">
+            <div class="cut-heading">
+              <span id="cut-time"></span>
+              <h3 id="cut-title"></h3>
+              <p id="cut-idea"></p>
+            </div>
+            <dl class="cut-details">
+              <div><dt>机位与动作</dt><dd id="cut-action"></dd></div>
+              <div><dt>口播</dt><dd id="cut-voice"></dd></div>
+              <div><dt>屏幕字幕</dt><dd id="cut-caption"></dd></div>
+              <div><dt>剪辑要点</dt><dd id="cut-edit"></dd></div>
+            </dl>
+          </div>
+          <div class="example-foot">
+            <button type="button" id="open-example" class="text-link">查看完整脚本<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5 18 6m-11 0h11v11"/></svg></button>
+            <span>可下载 Markdown 脚本和 SRT 字幕。</span>
+          </div>
         </div>
-        <div class="waveform" aria-hidden="true">
-          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        <p id="sample-status" role="status">载入脚本示例中…</p>
+      </div>
+      <div class="showcase" role="region" aria-roledescription="轮播" aria-label="拍摄脚本示例">
+        <div class="reel-deck">
+          <div class="reel-shift">
+            <div class="reel-stack">
+              <button type="button" class="reel" data-reel="coffee" data-slot="prev" data-title="咖啡磨豆机" aria-label="切换到咖啡磨豆机脚本示例">
+                <img src="{{ url_for('static', filename='assets/viralx-coffee.webp') }}" width="640" height="1138" alt="" decoding="async">
+                <span class="reel-overlay">
+                  <span class="reel-tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>脚本示例</span>
+                  <span class="reel-caption"><span><strong>咖啡磨豆机</strong><small>29.9 秒 · 9 镜</small></span><span class="reel-open"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5 18 6m-11 0h11v11"/></svg></span></span>
+                </span>
+              </button>
+              <button type="button" class="reel" data-reel="keys" data-slot="active" data-title="磁轴键盘" aria-label="查看磁轴键盘脚本示例">
+                <img src="{{ url_for('static', filename='assets/viralx-keys.webp') }}" width="640" height="1138" alt="" fetchpriority="high">
+                <span class="reel-overlay">
+                  <span class="reel-tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>脚本示例</span>
+                  <span class="reel-caption"><span><strong>磁轴键盘</strong><small>62.5 秒 · 9 镜</small></span><span class="reel-open"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5 18 6m-11 0h11v11"/></svg></span></span>
+                </span>
+              </button>
+              <button type="button" class="reel" data-reel="light" data-slot="next" data-title="照画灯" aria-label="切换到照画灯脚本示例">
+                <video src="{{ url_for('static', filename='assets/viralx-gallery.mp4') }}" poster="{{ url_for('static', filename='assets/viralx-gallery.webp') }}" width="576" height="1024" muted playsinline preload="none" aria-hidden="true"></video>
+                <span class="reel-overlay">
+                  <span class="reel-tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>脚本示例</span>
+                  <span class="reel-caption"><span><strong>照画灯</strong><small>12 秒 · 9 镜</small></span><span class="reel-open"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5 18 6m-11 0h11v11"/></svg></span></span>
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
-        <ol class="evidence-notes">
-          <li><span>0–3s</span><strong>先给冲突，再解释产品</strong><p>开场没有铺垫，第一帧直接建立观看理由。</p></li>
-          <li><span>4–11s</span><strong>镜头跟着证据推进</strong><p>每次切镜都回答一个新的购买疑问。</p></li>
-          <li><span>12–18s</span><strong>转化动作有明确落点</strong><p>脚本把视觉证据收束成下一步行动。</p></li>
-        </ol>
+        <div class="reel-controls">
+          <button type="button" data-step="-1" aria-label="上一个示例"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+          <span aria-live="polite" id="reel-link">磁轴键盘分镜示例</span>
+          <button type="button" data-step="1" aria-label="下一个示例"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div>
+        <small class="cover-note">封面为示意图，点击中间卡片查看完整脚本</small>
       </div>
     </section>
 
-    <section class="workflow story-section" aria-labelledby="workflow-title">
-      <header>
-        <p class="section-label">分析链路 · 04</p>
-        <h2 id="workflow-title">从来源，<br>一路走到执行。</h2>
-      </header>
-      <div class="workflow-list">
-        <article><span>01</span><h3>发现视频</h3><p>多源搜索自动切换、补足并去重；视频直链直接进入采集。</p></article>
-        <article><span>02</span><h3>TK Note 采集</h3><p>原片、元数据、字幕与评论，先留下真实来源。</p></article>
-        <article><span>03</span><h3>原片视觉理解</h3><p>视觉模型直接读取完整原片，以真实时间段记录画面事实。</p></article>
-        <article><span>04</span><h3>校验与终审</h3><p>平台、转写与原片事实进入统一证据协议；目标产品矛盾或引用不足时阻断报告。</p></article>
-        <article><span>05</span><h3>复制报告源码</h3><p>完整 Markdown 一键复制，直接粘贴到飞书文档、Obsidian 或其他工作区。</p></article>
+    <section class="process" id="method" aria-labelledby="workflow-title">
+      <p class="section-label">02 &nbsp; / &nbsp; 分析流程</p>
+      <h2 id="workflow-title">从找到参考，到开拍。</h2>
+      <div class="process-steps" role="group" aria-label="查看每步说明">
+        <svg class="process-rail" viewBox="0 0 600 4" preserveAspectRatio="none" aria-hidden="true"><path d="M0 2H600" stroke-width="4"/></svg>
+        <button type="button" data-phase="0" aria-pressed="true" aria-controls="phase-search"><span>01</span>找同类视频</button>
+        <button type="button" data-phase="1" aria-pressed="false" aria-controls="phase-read"><span>02</span>核对原片</button>
+        <button type="button" data-phase="2" aria-pressed="false" aria-controls="phase-script"><span>03</span>生成脚本</button>
+      </div>
+      <div class="phase-detail" aria-live="polite">
+        <p id="phase-search">输入中文或英文产品词，自动搜索 TikTok 并筛选相关原帖。已有参考片？直接粘贴 TikTok 或抖音链接，或<a href="/studio.html">导入本地视频</a>。</p>
+        <p id="phase-read" hidden>对照报告里的取样时间和画面描述，回到原帖核对构图与动作。取样时间标记原片位置，和新脚本的时间分开显示。</p>
+        <p id="phase-script" hidden>分析前补充产品和卖点，生成后逐镜查看机位、动作、口播和剪辑建议。下载脚本交给拍摄同事，或把 SRT 字幕导入剪辑软件。</p>
+        <button class="btn btn-primary" id="focus-source" type="button">开始分析</button>
       </div>
     </section>
-
   </main>
 
   <footer class="site-footer">
     <div class="footer-lead">
       <a class="brand brand--footer" href="/">ViralX</a>
-      <p>把短视频还原成可验证、可复用、可执行的结构证据。</p>
+      <p>把爆款拆到每一秒。</p>
     </div>
     <div class="footer-index" aria-label="页脚索引">
-      <div><span>产品</span><a href="#method">分析方法</a><a href="#evidence">证据时间线</a><a href="#results-title">拉片记录</a></div>
-      <div><span>工作流</span><a href="#analysis-studio">关键词搜索</a><a href="/studio.html">导入本地视频</a><a href="/settings">网页设置</a></div>
+      <div><span>产品</span><a href="#method">分析方法</a><a href="#analysis-studio">关键词搜索</a><a href="#evidence">分镜示例</a></div>
+      <div><span>工作流</span><a href="#analysis-studio">开始分析</a><a href="/studio.html">导入本地视频</a><a href="/settings">网页设置</a></div>
       <div><span>输出</span><p>拉片报告</p><p>复刻脚本</p><p>Markdown 源码</p></div>
     </div>
     <div class="footer-meta"><span>LOCAL-FIRST · 2026</span><a href="#main-content">回到顶部 ↑</a></div>

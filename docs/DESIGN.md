@@ -16,8 +16,8 @@ Its core promise is:
 
 The 2026 website direction directly maps the public component anatomy and product pacing of
 https://www.butter.video/: two detached floating navigation capsules, a centred tactile
-object above one monumental first-screen claim, a dark editor surface, four sequential
-workflow columns, generous breathing room, and an index footer. ViralX uses Butter's
+object alongside the original outlined headline, a dark search surface, a chapter with
+interactive shots, three workflow steps, generous breathing room, and an index footer. ViralX uses Butter's
 observed colour system and type roles, while retaining original content and functional UI.
 It does not copy Butter's wordmark, keychain object, copy, imagery, or licensed font files.
 
@@ -87,10 +87,17 @@ Install the pinned build-only dependency from `requirements/dev.txt` before rege
 
 ## Motion
 
-- Library: GSAP 3.13 with ScrollTrigger.
-- First screen: one ordered sequence for navigation, product object, claim, and studio.
+- GSAP 3.15.1, ScrollTrigger and DrawSVGPlugin load from the same origin.
+- The reference for motion is the PSStats public site at https://ps.metrolabs.mobi/.
+  Retain the ViralX rounded X, Shuei title, orbit illustration, typefaces, palette and floating navigation.
+  Hanken Grotesk and Noto Sans SC load in Unicode ranges from local Fontsource packages.
+- On entry, the navigation, orbit, claim and search surface settle into place together.
 - Story sections stay immediately visible instead of repeating the same fade-up on every chapter.
-- Evidence map: frames and waveform provide the single below-fold reveal, in reading order.
+- The three example covers fan out as the user scrolls into the shot chapter. The picker,
+  swipe gestures and arrow keys all control one example. Playback follows the durations
+  in the downloadable script and pauses on tab change or when the chapter leaves the viewport.
+- The three-step explanation uses a drawn line and selectable steps. It stays separate
+  from live job progress.
 - Live analysis progress remains bound to scaleX and actual streamed state.
 - Result cards and reports reveal only when real content arrives.
 - No infinite floating, bounce loops, or celebratory effects.
@@ -99,7 +106,7 @@ Install the pinned build-only dependency from `requirements/dev.txt` before rege
 
 ## Interaction and content
 
-- Primary CTA is the real 开始拉片 action.
+- The primary action searches TikTok and analyzes the matches. Example playback is local.
 - Visible success is silent; failures explain the recovery action.
 - Every interactive element has hover, focus-visible, active, and disabled treatment where
   applicable.

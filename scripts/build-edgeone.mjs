@@ -75,6 +75,12 @@ await cp(
   join(projectRoot, "static", "assets", "viralx-title-shuei-stacked.webp"),
   join(publicStatic, "assets", "viralx-title-shuei-stacked.webp"),
 );
+await cp(join(projectRoot, "static", "vendor"), join(publicStatic, "vendor"), { recursive: true });
+for (const file of ["viralx-keys.webp", "viralx-coffee.webp", "viralx-examples.json"]) {
+  await cp(join(projectRoot, "static", "assets", file), join(publicStatic, "assets", file));
+}
+await cp(join(projectRoot, "static", "showcase.js"), join(publicStatic, "showcase.js"));
+await cp(join(projectRoot, "static", "showcase.css"), join(publicStatic, "showcase.css"));
 await cp(join(projectRoot, "static", "viralx.js"), join(publicStatic, "viralx.js"));
 
 await cp(join(projectRoot, "static", "studio.html"), join(publicDir, "studio.html"));

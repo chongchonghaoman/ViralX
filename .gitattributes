@@ -1,0 +1,3 @@
+# Preserve original vendor bytes and the SHA-384 digest used by the report renderer.
+static/vendor/** -text
+static/vendor/**/*.min.js binary

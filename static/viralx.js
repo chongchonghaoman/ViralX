@@ -10,8 +10,8 @@
   let resultRevealHandled = false;
   let runtimeCheckPromise = null;
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const gsapReady = () => !reduceMotion && typeof window.gsap !== "undefined";
+  const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const gsapReady = () => !motionPreference.matches && typeof window.gsap !== "undefined";
   const RUNTIME_RECHECK_MS = 30000;
 
   const byId = (id) => document.getElementById(id);
@@ -109,55 +109,6 @@
     }).format(Number(value) || 0);
   }
 
-  function initMotion() {
-    const motionItems = document.querySelectorAll("[data-motion]");
-    if (!motionItems.length || !gsapReady()) {
-      motionItems.forEach((item) => {
-        item.style.opacity = "1";
-        item.style.transform = "none";
-      });
-      return;
-    }
-
-    if (window.ScrollTrigger) window.gsap.registerPlugin(window.ScrollTrigger);
-
-    const intro = window.gsap.timeline({ defaults: { ease: "power4.out" } });
-    intro
-      .from("[data-motion='nav']", { autoAlpha: 0, y: -16, duration: 0.6 })
-      .from("[data-motion='hero-object']", { autoAlpha: 0, y: 24, scale: 0.975, duration: 0.8 }, "-=0.35")
-      .from("[data-motion='hero-copy']", { autoAlpha: 0, y: 28, duration: 0.7 }, "-=0.45")
-      .from("[data-motion='hero-form']", { autoAlpha: 0, y: 24, duration: 0.65 }, "-=0.4");
-
-    if (!window.ScrollTrigger) return;
-
-    window.gsap.from(".waveform i", {
-      scaleY: 0.16,
-      duration: 0.55,
-      stagger: 0.025,
-      ease: "power3.out",
-      transformOrigin: "center",
-      clearProps: "transform",
-      scrollTrigger: {
-        trigger: ".waveform",
-        start: "top 82%",
-        once: true,
-      },
-    });
-
-    window.gsap.from(".frame", {
-      y: 20,
-      duration: 0.6,
-      stagger: 0.08,
-      ease: "power4.out",
-      clearProps: "transform",
-      scrollTrigger: {
-        trigger: ".frame-row",
-        start: "top 82%",
-        once: true,
-      },
-    });
-  }
-
   function animateCard(card) {
     if (!gsapReady()) return;
     window.gsap.fromTo(card, { autoAlpha: 0, y: 16 }, {
@@ -190,6 +141,11 @@
     const stage = document.querySelector(`.stage[data-stage="${stageName}"]`);
     if (!stage) return;
     const normalized = state === "completed" ? "complete" : (state || "running");
+    if (stage.dataset.state !== normalized && gsapReady()) {
+      window.gsap.fromTo(stage.querySelector("span"), { scale: 0.83 }, {
+        scale: 1, ease: "back.out(1.6)", duration: 0.38, overwrite: true, clearProps: "transform",
+      });
+    }
     stage.dataset.state = normalized;
     const stateLabel = stage.querySelector(".stage__state");
     if (stateLabel) stateLabel.textContent = STAGE_STATE_LABELS[normalized] || normalized;
@@ -205,7 +161,8 @@
     const normalized = rawPercent / 100;
     const progressBar = byId("progress-bar");
     const progressLabel = byId("progress-label");
-    const headerDesc = byId("header-desc");
+    document.querySelector(".pipeline-panel").hidden = false;
+    byId("progress-number").textContent = `${Math.round(rawPercent)}%`;
 
     progressLabel.textContent = label;
     progressBar.parentElement.setAttribute("aria-valuenow", String(Math.round(normalized * 100)));
@@ -225,13 +182,13 @@
     } else {
       progressBar.style.transform = `scaleX(${normalized})`;
     }
-
-    if (headerDesc) headerDesc.textContent = label;
   }
 
   function updateResultCount(count, state = "") {
     const label = byId("result-count");
     if (!label) return;
+    byId("results-zone").hidden = !count;
+    byId("results-nav").hidden = !count;
     label.textContent = state || (count ? `${count} 条结果` : "等待输入");
   }
 
@@ -312,6 +269,7 @@
 
   function showInlineError(message, payload = {}) {
     const error = byId("error");
+    document.querySelector(".pipeline-panel").hidden = false;
     error.replaceChildren();
     error.classList.remove("error--actionable");
     renderSubscriptionRecovery(error, message, payload);
@@ -326,7 +284,7 @@
     error.hidden = false;
     error.focus({ preventScroll: true });
     window.requestAnimationFrame(() => {
-      error.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      error.scrollIntoView({ behavior: motionPreference.matches ? "auto" : "smooth", block: "center" });
     });
   }
 
@@ -340,7 +298,7 @@
   function revealSection(id, block = "start") {
     const section = byId(id);
     if (!section) return;
-    section.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block });
+    section.scrollIntoView({ behavior: motionPreference.matches ? "auto" : "smooth", block });
   }
 
   function revealFirstResult() {
@@ -377,6 +335,10 @@
   }
 
   function syncPrimaryActions() {
+    if (byId("keyword").value.trim()) {
+      byId("source-error").hidden = true;
+      byId("keyword").removeAttribute("aria-invalid");
+    }
     document.querySelectorAll("[data-runtime-action]").forEach((action) => {
       action.href = "#analysis-studio";
       const marketingCta = action.classList.contains("nav-cta") || action.classList.contains("hero-cta");
@@ -397,7 +359,7 @@
     runtimeCheckPromise = (async () => {
       if (!silent) {
         chip.dataset.state = "checking";
-        label.textContent = "正在连接分析服务";
+        label.textContent = "连接中";
       }
       try {
         const response = await apiFetch("/api/health", { cache: "no-store" });
@@ -501,7 +463,7 @@
         heading.replaceChildren("镜 " + shot[1] + " · " + shot[3], range);
       }
       button.addEventListener("click", () => {
-        heading.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        heading.scrollIntoView({ behavior: motionPreference.matches ? "auto" : "smooth", block: "start" });
         outline.querySelector("[aria-current]")?.removeAttribute("aria-current");
         button.setAttribute("aria-current", "location");
       });
@@ -746,7 +708,7 @@
       showInlineError(configurationMissing
         ? "分析服务已经在线，但当前标签页没有可用的视觉模型配置。请在本标签页打开设置，填写后点击“保存并返回分析页”；新标签页不会共享 Key。"
         : "实时分析服务当前离线。网站内容与方法仍可浏览，服务恢复后可直接在这里开始分析。");
-      byId("analysis-studio")?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      byId("analysis-studio")?.scrollIntoView({ behavior: motionPreference.matches ? "auto" : "smooth", block: "center" });
       return;
     }
     if (!isDirectVideoSource(source) && !runtimeSearchReady) {
@@ -1081,7 +1043,7 @@
       const replacement = renderVideoCard(retriedVideo, Date.now());
       card.replaceWith(replacement);
       updateProgress("这条视频已完成重试", 100);
-      replacement.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      replacement.scrollIntoView({ behavior: motionPreference.matches ? "auto" : "smooth", block: "center" });
     } catch (error) {
       failActiveStage();
       retryStatus.textContent = `重试失败：${error.message}`;
@@ -1101,7 +1063,8 @@
     const results = byId("results");
 
     if (!keyword) {
-      showInlineError("请先输入产品关键词，也可以粘贴 TikTok 或抖音链接。");
+      byId("source-error").hidden = false;
+      byId("keyword").setAttribute("aria-invalid", "true");
       byId("keyword").focus();
       return;
     }
@@ -1208,7 +1171,15 @@
   function bindEvents() {
     byId("analyze-btn").addEventListener("click", () => handleAnalyzeAction(false));
     byId("refresh-btn").addEventListener("click", () => handleAnalyzeAction(true));
-    byId("focus-source").addEventListener("click", () => byId("keyword").focus());
+    const focusSource = () => {
+      byId("keyword").focus({ preventScroll: true });
+      revealSection("analysis-studio", "center");
+    };
+    byId("focus-source").addEventListener("click", focusSource);
+    document.querySelector(".nav-cta").addEventListener("click", (event) => {
+      event.preventDefault();
+      focusSource();
+    });
     byId("source-toggle-btn").addEventListener("click", toggleMarkdownSource);
     byId("copy-source-btn").addEventListener("click", copyMarkdownSource);
     byId("save-script-btn").addEventListener("click", () => saveReportFile(false));
@@ -1252,7 +1223,6 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     bindEvents();
-    initMotion();
     syncPrimaryActions();
     checkRuntime();
     window.setInterval(() => checkRuntime({ silent: true }), RUNTIME_RECHECK_MS);
@@ -1261,6 +1231,6 @@
     });
     loadKeywords();
     resetPipelineStages();
-    updateProgress("等待输入关键词", 0);
+    window.ViralXShowcase?.mount((script) => openModal("复刻脚本", script));
   });
 })();

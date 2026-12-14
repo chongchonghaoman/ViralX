@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap');
-
 :root {
   color-scheme: light;
 
@@ -30,8 +28,8 @@
   --color-float: rgb(250 250 250 / 92%);
   --color-float-strong: rgb(250 250 250 / 96%);
 
-  --font-display: "Hanken Grotesk", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
-  --font-body: "Hanken Grotesk", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-display: "Hanken Grotesk Variable", "Hanken Grotesk", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --font-body: "Hanken Grotesk Variable", "Hanken Grotesk", "Noto Sans SC Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
 
   --space-3xs: 0.125rem;
   --space-2xs: 0.25rem;
