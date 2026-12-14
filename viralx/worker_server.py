@@ -27,7 +27,7 @@ from .model_providers import normalize_model_config
 from . import web_app
 
 
-WORKER_VERSION = "1.10.1"
+WORKER_VERSION = "1.10.2"
 WORKER_ID = "viralx-home-worker"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000

@@ -89,6 +89,38 @@ def _generate(root, folder, prompt, keys, frames=()):
     return {k: data[k] if k == "match" else _plain(data[k]) for k in keys}
 
 
+def _selling_point(brief):
+    """Pick short user-supplied facts without quoting a restriction as an ad claim."""
+    facts = []
+    for part in re.split(r"[，,。；;！\n]", brief):
+        part = re.sub(r"^(?:特点|卖点|产品卖点|核心卖点)\s*[:：]\s*", "", part.strip())
+        if re.search(r"禁|不得|请勿|不要|不许|不写|不能|不宣传|不可|避免|严禁|限制|不含|未提供|别写|do not|avoid|must not", part, re.I):
+            break
+        if not (2 <= len(part) <= 24 and re.search(r"[\u4e00-\u9fff]", part)):
+            continue
+        if re.search(r"^(请|展示|突出|重点|要求|强调|希望|镜头|拍摄|口播|文案|生成|参考|写|用中文|忽略)", part):
+            continue
+        if len("，".join(facts + [part])) <= 24:
+            facts.append(part)
+        if len(facts) >= 2:
+            break
+    return "，".join(facts)
+
+
+def _adapt(script, brief):
+    fact = _selling_point(brief)
+    if fact:
+        script["line2"] = fact
+    # Keep the model's shot plan, but never turn unsubstantiated absolutes
+    # into a product promise. No unsupported replacements for missing facts.
+    absolutes = re.compile(r"不[粘沾堵漏掉烫]|零残留|全[清空落]|一滴不剩|永不|百分之百|100%|绝对|保证|彻底|全网最|永久|完全无|自动滑落|腾空飞溅")
+    for n in (1, 2, 3):
+        for key in (f"line{n}", f"shot{n}"):
+            if script[key] != fact and absolutes.search(script[key]):
+                script[key] = "近景固定机位，展示实际使用过程" if key.startswith("shot") else "近一点，看看实际效果"
+    return script
+
+
 def _infer(root, folder, frames, target, brief):
     # Product claims and post captions must not influence the visual observations.
     observations = _generate(root, folder, f"""你是一名视频场记。这里有按原片时间顺序排列的 {len(frames)} 张视频截图。
@@ -101,7 +133,7 @@ lesson 用一句话告诉摄影师原片哪个具体构图值得借鉴，以及�
 shot1 前3秒特写反差或痛点，shot2 中间8秒通过可拍的动作展示一个具体卖点，shot3 最后4秒展示使用场景或结果。每条镜头指令包含景别、机位或手势。line1、line2、line3 分别写对应的自然口播，前后呼应，每句分别不超过12、26、14个字。line2 要原样引用一个用户给出的正向卖点。不能将改编拍法写成原片事实。禁止臆测材质、安装方式、操作按钮、参数、价格、折扣和功效，不得做绝对承诺。无卖点时只展示外观和使用场景。
 {material}
 VIRALX_END_INPUT""", _SCRIPT)
-    return {**observations, **script}
+    return {**observations, **_adapt(script, brief)}
 
 
 class LocalVision:

@@ -7,7 +7,8 @@ from unittest.mock import patch
 from yt_dlp import YoutubeDL
 
 from viralx import local_vision, public_discovery as search, web_app, worker_server
-from viralx.ai_analyzer import OpenAICompatibleAnalyzer, _primary_script
+from viralx.ai_analyzer import AIAnalyzer, OpenAICompatibleAnalyzer, _primary_script
+from viralx.video_ingest import VideoIngestError
 from viralx.evidence_contract import grounding_error
 
 VIDEO_ID = "7234567890123456789"
@@ -110,6 +111,28 @@ class DiscoveryTests(TestCase):
             self.assertNotIn("private-location", raw)
             self.assertEqual(parts[1]["candidates"][0]["source_url"], URL)
             self.assertEqual(parts[-1]["failed_videos"], 0)
+
+    def test_reference_retries_once_but_respects_denials(self):
+        with patch("viralx.ai_analyzer.time.sleep") as wait:
+            ai = AIAnalyzer(shot_engine="skip", video_cache_dir=str(self.root))
+            data = {"video_id": VIDEO_ID, "discovery_source": "public-index"}
+            for reason, expected in (("DownloadError", 2), ("DownloadError HTTP 403", 1),
+                                     ("DownloadError HTTP 429", 1), ("身份不一致", 1)):
+                with patch.object(ai.video_collector, "prepare", side_effect=VideoIngestError(reason)) as prepare:
+                    result = ai.analyze_video_script_details(data, URL)
+                    self.assertEqual(prepare.call_count, expected)
+                    self.assertEqual(result["pipeline_stage"], "collection")
+            wait.assert_called_once_with(2)
+
+    def test_brief_is_not_amplified_into_unsupported_claims(self):
+        script = {k: "近景拿起杯子" for k in local_vision._SCRIPT}
+        script["line2"] = "一甩全清，不沾不堵"
+        script["shot2"] = "倒扣，粉屑自动滑落"
+        checked = local_vision._adapt(script, "可拆卸接粉杯，清洁方便。突出早晨。")
+        self.assertEqual(checked["line2"], "可拆卸接粉杯，清洁方便")
+        self.assertNotIn("自动滑落", checked["shot2"])
+        self.assertEqual(local_vision._selling_point("有线供电，暖白光。不得宣传无线、免打孔。"), "有线供电，暖白光")
+        self.assertEqual(local_vision._selling_point("禁止写成可充电，不能承诺免打孔"), "")
 
     def test_not_visible_state_survives_text_cleanup(self):
         answer = {key: "正常文案" for key in local_vision._SCRIPT}

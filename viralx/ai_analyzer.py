@@ -1474,7 +1474,19 @@ class AIAnalyzer:
             prepare_kwargs = {'force': force_collect}
             if media_url:
                 prepare_kwargs['media_url'] = media_url
-            asset = self.video_collector.prepare(video_url, video_id, **prepare_kwargs)
+            try:
+                asset = self.video_collector.prepare(video_url, video_id, **prepare_kwargs)
+            except VideoIngestError as error:
+                # A verified public post can transiently fail at the separate
+                # media fetch. Retry once with the same source and credentials.
+                message = str(error)
+                if (not video_data.get("discovery_source")
+                        or not re.search(r"DownloadError|ConnectionError|ReadTimeout|SSLError", message)
+                        or re.search(r"401|403|429|限流|拒绝访问|私密|已删除|登录后|captcha|rate limit", message, re.I)):
+                    raise
+                emit('collection', 'running', '原片获取中断，正在重试同一条 TikTok 原帖', 28)
+                time.sleep(2)
+                asset = self.video_collector.prepare(video_url, video_id, **prepare_kwargs)
             video_file_path = asset.video_file
             acquisition_details = asset.analysis_details()
             video_data.update(asset.video_fields())
