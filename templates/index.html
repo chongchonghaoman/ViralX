@@ -10,13 +10,13 @@
   <title>ViralX · 把爆款拆到每一秒</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.1.12') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.2.0') }}">
   <script defer src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" integrity="sha384-P8VzCVnT9NBUkMrpcIZrJbA7EBjJvh/fJS6PmP+4nLIM284DtsImIv8D0fFjIkeh" crossorigin="anonymous"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.1.12') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.1.12') }}"></script>
-  <script defer src="{{ url_for('static', filename='viralx.js', v='1.1.12') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.2.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.2.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='viralx.js', v='1.2.0') }}"></script>
 </head>
 <body>
   <a class="skip-link" href="#analysis-studio">跳到分析入口</a>
@@ -63,7 +63,10 @@
           <span class="visually-hidden">把爆款拆到每一秒</span>
         </h1>
         <p class="hero-lede">ViralX 从原片、字幕和评论证据出发，解释钩子、镜头、声音与转化路径，再生成可以直接执行的复刻脚本。</p>
-        <a class="hero-cta" href="#analysis-studio" data-runtime-action>开始分析</a>
+        <div class="hero-links">
+          <a class="hero-cta" href="#analysis-studio" data-runtime-action>开始分析</a>
+          <a class="try-studio" href="/studio.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M10 8 16 12 10 16Z" fill="currentColor"/></svg>体验拉片工作台</a>
+        </div>
       </div>
 
       <section class="analysis-studio" id="analysis-studio" aria-labelledby="studio-title" data-motion="hero-form">
@@ -79,7 +82,7 @@
           <div class="source-field">
             <label for="keyword">视频链接或搜索主题</label>
             <input type="text" id="keyword" name="keyword" autocomplete="off" aria-describedby="source-help" placeholder="粘贴 TikTok / 抖音链接，或输入搜索主题">
-            <small class="source-help" id="source-help">搜索主题由多源搜索链自动发现、补足并去重；随后 TK Note 下载真实原片，视觉模型直接理解完整视频并基于统一证据终审。ShotLoom 是可选的专业镜头索引。视频直链只跳过第一步。</small>
+            <small class="source-help" id="source-help">粘贴直链可跳过搜索。还没配置模型？<a href="/studio.html">打开样片或导入本地视频</a>，免费拆镜并改写产品脚本。</small>
           </div>
           <button class="btn btn-primary" id="analyze-btn" type="button">检查运行环境</button>
         </div>
@@ -200,7 +203,7 @@
       <div class="workflow-list">
         <article><span>01</span><h3>发现视频</h3><p>多源搜索自动切换、补足并去重；视频直链直接进入采集。</p></article>
         <article><span>02</span><h3>TK Note 采集</h3><p>原片、元数据、字幕与评论，先留下真实来源。</p></article>
-        <article><span>03</span><h3>原片视觉理解</h3><p>Qwen3-VL 等视频模型直接读取完整原片，以真实时间段记录画面事实。</p></article>
+        <article><span>03</span><h3>原片视觉理解</h3><p>视觉模型直接读取完整原片，以真实时间段记录画面事实。</p></article>
         <article><span>04</span><h3>校验与终审</h3><p>平台、转写与原片事实进入统一证据协议；目标产品矛盾或引用不足时阻断报告。</p></article>
         <article><span>05</span><h3>复制报告源码</h3><p>完整 Markdown 一键复制，直接粘贴到飞书文档、Obsidian 或其他工作区。</p></article>
       </div>

@@ -15,7 +15,9 @@ import google.genai as genai
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from .paths import PROJECT_ROOT
+from . import openai_video
 from .evidence_contract import (
+    source_filename,
     evidence_bundle_text as _evidence_bundle_text,
     final_evidence_prompt as _final_evidence_prompt,
     final_video_prompt as _final_video_prompt,
@@ -34,6 +36,11 @@ from .shot_analyzers import (
     validate_shot_evidence,
 )
 from .video_ingest import VideoAssetCollector, VideoIngestError, is_tiktok_url
+
+
+def _primary_script(report: str) -> str:
+    section = re.search(r"(?ms)^##[ \t]+高保真复刻执行脚本[^\n]*\n(.+?)(?=^##[ \t]|\Z)", report or "")
+    return section.group(1).strip() if section else ""
 
 
 def _sha256_path(path_value: str | Path) -> str:
@@ -162,6 +169,7 @@ class OpenAICompatibleAnalyzer:
         self._request_lock = threading.Lock()
         self._last_request_completed_at = 0.0
         self.last_transport_attempts = []
+        self.frame_times = []
 
     @staticmethod
     def _bounded_env_int(name: str, default: int, minimum: int, maximum: int) -> int:
@@ -192,20 +200,28 @@ class OpenAICompatibleAnalyzer:
 
         try:
             duration = self._probe_duration(video_path)
-            fps = min(2.0, max(0.1, max_frames / duration)) if duration else 1.0
+            self.frame_times = []
+            # Keep source PTS. The fps filter synthesizes a new clock and obscures
+            # which original frame survived, particularly on variable-rate input.
+            step = max(0.5, duration / max_frames) if duration else 1.0
+            select = f"select='isnan(prev_selected_t)+gte(t,({step:.8f}*selected_n))'"
             cmd = [
-                "ffmpeg", "-i", video_path,
-                "-vf", f"fps={fps:.5f},scale='min(960,iw)':-2",
+                "ffmpeg", "-nostats", "-i", video_path, "-map", "0:v:0", "-an",
+                "-vf", f"{select},showinfo,scale='min(960,iw)':-2",
+                "-fps_mode", "vfr", "-frames:v", str(max_frames),
                 "-q:v", "5",
                 str(output_dir / "frame_%04d.jpg"),
                 "-y"
             ]
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+            result = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=300)
             if result.returncode != 0:
                 print(f"[帧提取失败] {result.stderr[:100]}")
                 return []
 
             frames = sorted(output_dir.glob("frame_*.jpg"))[:max_frames]
+            self.frame_times = [float(v) for v in re.findall(r"\bpts_time:\s*([-\d.e+]+)", result.stderr)][:len(frames)]
+            if len(self.frame_times) != len(frames):
+                return []
             print(f"[帧提取完成] {len(frames)} 帧")
             return [str(f) for f in frames]
         except Exception as e:
@@ -329,8 +345,6 @@ class OpenAICompatibleAnalyzer:
             video_data, status="running", transport="timeline-frames",
             frame_count=len(frames), fps="adaptive<=2",
         )
-        duration = self._probe_duration(video_file_path)
-        interval = duration / max(len(frames), 1) if duration else 1.0
         fallback_disclosure = (
             "\n\n=== 视觉输入降级声明 ===\n"
             "当前接口没有接受原生连续视频，下面提供的是覆盖全片时间线的带时间戳抽帧。"
@@ -338,13 +352,17 @@ class OpenAICompatibleAnalyzer:
         )
         content_parts = [{"type": "text", "text": prompt + fallback_disclosure}]
         for index, frame in enumerate(frames):
-            timestamp = self._timestamp(min(index * interval, duration or index * interval))
+            timestamp = self._timestamp(self.frame_times[index])
             encoded = base64.b64encode(Path(frame).read_bytes()).decode("ascii")
             content_parts.extend([
                 {"type": "text", "text": f"[FRAME:{index + 1:03d}@{timestamp}] 原视频时间线抽帧"},
                 {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{encoded}"}},
             ])
-        response = self._request(content_parts)
+        previous = self.last_transport_attempts
+        try:
+            response = self._request(content_parts)
+        finally:
+            self.last_transport_attempts = previous + self.last_transport_attempts
         if response.status_code == 200:
             self._mark_video_input(
                 video_data, status="completed", transport="timeline-frames",
@@ -362,15 +380,20 @@ class OpenAICompatibleAnalyzer:
         """Prefer provider-native source-video input; degrade to full-timeline frames."""
         video_id = video_data.get('video_id', '')
 
+        self.last_transport_attempts = []
         try:
             if self.supports_vision and video_file_path and os.path.exists(video_file_path):
                 print(f"[{self.provider_name} 原片分析] {video_id}...")
                 prompt = _final_video_prompt(video_data)
                 source = Path(video_file_path)
+                if openai_video.supports_video(self.base_url, self.model_name):
+                    audit = video_data.setdefault("evidence_bundle", {}).setdefault("video_input", {})
+                    return openai_video.analyze(source, prompt, self.api_key, self.model_name, audit)
                 # DashScope's OpenAI-compatible contract accepts a Base64 Data
                 # URL for video_url. Keep an explicit cap so unusually large
                 # files degrade to timeline-wide frames instead of exhausting RAM.
-                if source.stat().st_size <= 96 * 1024 * 1024:
+                limit_mb = 7 if "dashscope" in self.base_url else 96
+                if self.base_url != "https://api.openai.com/v1" and source.stat().st_size <= limit_mb * 1024 * 1024:
                     encoded = base64.b64encode(source.read_bytes()).decode("ascii")
                     content_parts = [
                         {
@@ -388,7 +411,11 @@ class OpenAICompatibleAnalyzer:
                             transport_attempts=list(self.last_transport_attempts),
                         )
                         return response.json()["choices"][0]["message"]["content"].strip()
-                    if response.status_code not in {400, 404, 413, 415, 422}:
+                    media_rejected = response.status_code in {413, 415} or (
+                        response.status_code in {400, 422}
+                        and re.search(r"video_url|input_video|video format|unsupported media|video input|视频格式", response.text, re.I)
+                    )
+                    if not media_rejected:
                         self._mark_video_input(
                             video_data, status="error", transport="video-base64",
                             transport_attempts=list(self.last_transport_attempts),
@@ -644,11 +671,12 @@ class AnthropicCompatibleAnalyzer:
             else self.prompt_helper._analyze_text_prompt(video_data)
         )
         content = [{"type": "text", "text": prompt}]
-        selected_frames = frames[:24]
-        duration = self.prompt_helper._probe_duration(video_file_path) if selected_frames else 0.0
-        interval = duration / max(len(selected_frames), 1) if duration else 1.0
-        for index, frame in enumerate(selected_frames):
-            timestamp = self.prompt_helper._timestamp(min(index * interval, duration or index * interval))
+        if self.supports_vision and video_file_path and not frames:
+            return f"{self.provider_name} 分析失败：未获得带时间戳的原片抽帧"
+        indices = list(range(len(frames))) if len(frames) <= 24 else [round(i * (len(frames) - 1) / 23) for i in range(24)]
+        for index, src in enumerate(indices):
+            frame = frames[src]
+            timestamp = self.prompt_helper._timestamp(self.prompt_helper.frame_times[src])
             content.extend([{
                 "type": "text",
                 "text": f"[FRAME:{index + 1:03d}@{timestamp}] 原视频时间线抽帧",
@@ -661,13 +689,14 @@ class AnthropicCompatibleAnalyzer:
                 },
             }])
         try:
-            return self._request(content)
+            report = self._request(content)
+            if frames:
+                self.prompt_helper._mark_video_input(video_data, status="completed", transport="timeline-frames",
+                                                      frame_count=len(indices), timestamps=[self.prompt_helper.frame_times[i] for i in indices])
+            return report
         except Exception as exc:
             if frames:
-                try:
-                    return self._request([{"type": "text", "text": self.prompt_helper._analyze_text_prompt(video_data)}])
-                except Exception as retry_exc:
-                    exc = retry_exc
+                self.prompt_helper._mark_video_input(video_data, status="error", transport="timeline-frames")
             print(f"[{self.provider_name} 分析异常] {type(exc).__name__}")
             return f"{self.provider_name} 分析失败：{str(exc)[:100]}"
 
@@ -675,10 +704,10 @@ class AnthropicCompatibleAnalyzer:
 class GeminiAnalyzer:
     """Gemini 多模态分析器（支持视频 + 文本）"""
 
-    def __init__(self, api_key: str = None, model: str = "gemini-3.7-flash"):
+    def __init__(self, api_key: str = None, model: str = "gemini-3.8-flash"):
         config = load_config()
         self.api_key = api_key or config.get('gemini_api_key', '')
-        self.model_name = model or config.get('gemini_model', 'gemini-3.7-flash')
+        self.model_name = model or config.get('gemini_model', 'gemini-3.8-flash')
         self.video_dir = Path(config.get('video_cache_dir', PROJECT_ROOT / "video_cache"))
         self.video_dir.mkdir(exist_ok=True)
         self.client = genai.Client(api_key=self.api_key)
@@ -1572,7 +1601,9 @@ class AIAnalyzer:
             'schema': EVIDENCE_BUNDLE_SCHEMA,
             'visual_mode': 'direct' if direct_video_mode else 'professional',
             'target_product': target_product,
+            'product_info': str(video_data.get('product_info') or '').strip(),
             'video_input': {
+                'duration_seconds': OpenAICompatibleAnalyzer._probe_duration(video_file_path) or None,
                 'status': 'ready',
                 'transport': 'pending',
                 'provider': self.model_provider,
@@ -1748,15 +1779,16 @@ class AIAnalyzer:
         resolved_source_video_path = None
         bundle_path = Path(str(evidence_bundle_path or ''))
         explicit_source = Path(str(source_video_path or ''))
-        if explicit_source.name == 'source.mp4' and explicit_source.is_file():
+        name = source_filename(evidence_bundle)
+        if explicit_source.name == name and explicit_source.is_file() and not explicit_source.is_symlink():
             expected_hash = str((evidence_bundle.get('video_input') or {}).get('source_sha256') or '')
             actual_hash = _sha256_path(explicit_source)
             if expected_hash and actual_hash != expected_hash:
                 raise ValueError('检查点中的原视频与证据包哈希不一致')
             resolved_source_video_path = str(explicit_source)
         elif bundle_path.name == 'evidence-bundle.json' and bundle_path.parent.name == 'viralx-evidence':
-            candidate = bundle_path.parent.parent / 'source.mp4'
-            if candidate.is_file():
+            candidate = bundle_path.parent.parent / name
+            if candidate.is_file() and not candidate.is_symlink():
                 expected_hash = str((evidence_bundle.get('video_input') or {}).get('source_sha256') or '')
                 actual_hash = _sha256_path(candidate)
                 if expected_hash and actual_hash != expected_hash:
@@ -1788,6 +1820,7 @@ class AIAnalyzer:
                 return {
                     **video_data,
                     'ai_analysis': normalized_saved_report,
+                    'remake_script': _primary_script(normalized_saved_report),
                     'analysis_provider': video_data.get('analysis_provider') or self.model_provider,
                     'pipeline_stage': 'final-analysis',
                     'pipeline_status': 'completed',
@@ -1828,7 +1861,7 @@ class AIAnalyzer:
         try:
             if bundle_path.name == 'evidence-bundle.json' and bundle_path.parent.name == 'viralx-evidence':
                 audit_details = _persist_evidence_audit(
-                    str(resolved_source_video_path or bundle_path.parent.parent / 'source.mp4'),
+                    str(resolved_source_video_path or bundle_path.parent.parent / name),
                     evidence_bundle,
                     str(shot_evidence.get('shot_analysis') or ''),
                     final_analysis,
@@ -1862,6 +1895,7 @@ class AIAnalyzer:
         return {
             **video_data,
             'ai_analysis': visible_analysis,
+            'remake_script': '' if model_failed else _primary_script(visible_analysis),
             'analysis_provider': self.model_provider,
             'pipeline_stage': 'final-analysis',
             'pipeline_status': 'error' if model_failed else 'completed',
@@ -1909,6 +1943,11 @@ class AIAnalyzer:
             return v.get('likes', 0) * 1 + v.get('comments', 0) * 5 + v.get('shares', 0) * 2
 
         sorted_videos = sorted(videos, key=hot_score, reverse=True)[:max_videos]
+        sorted_videos = [
+            {**v, 'product_info': product_info or v.get('product_info', ''),
+             'target_product': product_name or v.get('target_product', '')}
+            for v in sorted_videos
+        ]
         urls = video_urls or {}
         transport_urls = media_urls or {}
 
@@ -1935,10 +1974,11 @@ class AIAnalyzer:
                     provider_details = {
                         key: value for key, value in result.items() if key != 'analysis'
                     }
-                    remake_script = ''
+                    remake_script = _primary_script(analysis) if result.get('pipeline_status') == 'completed' else ''
 
                     can_remake = (
-                        self.client
+                        not remake_script
+                        and self.client
                         and product_name
                         and product_info
                         and analysis

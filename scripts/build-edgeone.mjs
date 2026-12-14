@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const publicDir = join(projectRoot, "public");
 const publicStatic = join(publicDir, "static");
-const publicFunctions = join(publicDir, "cloud-functions");
+const publicFunctions = join(publicDir, "edge-functions", "api");
 const renderStaticUrls = (source) => source.replace(
   /\{\{\s*url_for\('static',\s*filename='([^']+)'(?:,\s*v='([^']+)')?\)\s*\}\}/g,
   (_match, filename, version) => `/static/${filename}${version ? `?v=${version}` : ""}`,
@@ -13,7 +13,7 @@ const renderStaticUrls = (source) => source.replace(
 const publicApiBaseUrl = String(process.env.VIRALX_PUBLIC_API_BASE_URL || "").trim().replace(/\/+$/, "");
 if (publicApiBaseUrl) {
   const parsed = new URL(publicApiBaseUrl);
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash) {
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== "/") {
     throw new Error("VIRALX_PUBLIC_API_BASE_URL must be a credential-free HTTPS URL");
   }
 }
@@ -77,26 +77,13 @@ await cp(
 );
 await cp(join(projectRoot, "static", "viralx.js"), join(publicStatic, "viralx.js"));
 
-await cp(join(projectRoot, "cloud-functions"), publicFunctions, { recursive: true });
-// Copy only the public API's dependency closure, not local management entrypoints.
-const publicPackage = join(publicFunctions, "viralx");
-await mkdir(publicPackage, { recursive: true });
-for (const moduleName of [
-  "__init__.py",
-  "paths.py",
-  "ai_analyzer.py",
-  "evidence_contract.py",
-  "model_providers.py",
-  "video_ingest.py",
-  "libtv_analyzer.py",
-  "shot_analyzers.py",
-  "tiktok_viral_analyzer.py",
-]) {
-  await cp(join(projectRoot, "viralx", moduleName), join(publicPackage, moduleName));
+await cp(join(projectRoot, "static", "studio.html"), join(publicDir, "studio.html"));
+for (const file of ["studio.js", "studio.css", "assets/viralx-gallery.mp4", "assets/viralx-gallery.webp"]) {
+  await cp(join(projectRoot, "static", file), join(publicStatic, file));
 }
-await cp(
-  join(projectRoot, ".agents", "skills", "tk-note", "scripts"),
-  join(publicFunctions, "vendor", "tk_note"),
-  { recursive: true },
-);
-console.log("EdgeOne web + Cloud Functions build ready:", publicDir);
+await mkdir(publicFunctions, {recursive:true});
+const relay = await readFile(join(projectRoot, "edge-functions", "api", "[[default]].js"), "utf8");
+await writeFile(join(publicFunctions, "[[default]].js"), relay.replace(
+  '"__VIRALX_WORKER_ORIGIN__"', JSON.stringify(publicApiBaseUrl ? new URL(publicApiBaseUrl).origin : "")
+), "utf8");
+console.log("EdgeOne web + Edge Functions build ready:", publicDir);

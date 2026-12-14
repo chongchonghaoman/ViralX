@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#efefed">
+<title>拉片工作台 · ViralX</title>
+<link rel="stylesheet" href="/static/studio.css?v=1.2.0">
+</head>
+<body>
+<svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l13-8z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" stroke-linecap="butt" d="M8 4v16m8-16v16"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+<symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+<symbol id="return" viewBox="0 0 24 24"><path d="M4 9a9 9 0 1 1 1 9M4 4v5h5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+</svg>
+<header><nav>
+  <a href="/" class="brand" aria-label="ViralX 首页"><i></i>ViralX</a>
+  <span class="sep"></span><span class="navtitle">拉片工作台</span>
+  <span class="privacy"><svg><use href="#lock"/></svg>视频仅在本机处理</span>
+  <a href="/" class="back">返回首页 <span>↗</span></a>
+</nav></header>
+<main>
+  <div class="heading">
+    <div class="intro">
+      <h1 id="title">一盏灯，改变一面墙</h1>
+      <div class="meta"><span id="source">原创 3D 样片</span><span id="details">9:16　·　6.00 秒</span></div>
+    </div>
+    <div class="actions">
+      <button id="reset" class="bare" hidden><svg><use href="#return"/></svg>还原样片</button>
+      <button id="import" class="dark"><svg><use href="#plus"/></svg>导入视频</button>
+      <input id="upload" type="file" accept="video/*,.mp4,.mov,.webm" hidden>
+    </div>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <section class="desk">
+    <div class="player">
+      <div class="screen">
+        <video id="video" playsinline muted preload="auto" poster="/static/assets/viralx-gallery.webp" src="/static/assets/viralx-gallery.mp4"></video>
+        <button id="toggle" class="toggle" aria-label="播放原片"><svg><use href="#play"/></svg></button>
+        <div class="shotmark" id="shotmark">01 / 04</div>
+      </div>
+      <div class="transport">
+        <div id="track"><div id="marks"></div><input id="scrub" type="range" aria-label="原片时间轴" min="0" max="6" step="0.001" value="0"></div>
+        <div class="controls">
+          <button class="icon" id="playback" aria-label="播放"><svg><use href="#play"/></svg></button>
+          <span id="time">00:00.000</span><span class="slash">/</span><span id="duration">00:06.000</span>
+          <button class="icon" id="rate" aria-label="切换速度">1×</button>
+          <button class="icon" id="mute" aria-label="打开声音" hidden><svg><use href="#silent"/></svg></button>
+          <button class="icon" id="expand" aria-label="全屏"><svg><use href="#full"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="editor">
+      <div class="tabs">
+        <button class="tab" id="analysisTab" aria-pressed="true">镜头拆解 <span id="count">04</span></button>
+        <button class="tab" id="scriptTab" aria-pressed="false">复刻脚本</button>
+        <button class="bare" id="detect" title="在浏览器中重新计算画面差异"><svg><use href="#return"/></svg>自动拆镜</button>
+        <button class="bare" id="split" hidden><svg><use href="#plus"/></svg>在此分段</button>
+      </div>
+      <div id="analysis">
+        <div class="summary">
+          <h2 id="insight">第 <em>3.167</em> 秒，画面由暗转亮</h2>
+          <p id="reason">先交代房间，再靠近灯体。亮灯后退回相近的构图，让观众自己比较墙面的变化。</p>
+        </div>
+        <div id="shots" aria-label="点击镜头定位原片"></div>
+        <button class="bare" id="merge" hidden>与上一段合并</button>
+        <div class="bottom">
+          <p id="note">样片已逐镜核对，点选镜头可定位原片。</p>
+          <button id="next" class="accent">改成我的产品 <svg><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+      <div id="script" hidden>
+        <form id="brief">
+          <div class="formtop"><h2>用原片节奏拍你的产品</h2>
+            <div id="presets"><button type="button" data-preset="0" aria-pressed="true">有线款</button><button type="button" data-preset="1" aria-pressed="false">充电款</button></div>
+          </div>
+          <div class="fields">
+            <label>产品名称<input id="product" required maxlength="48" value="黄铜照画灯" placeholder="输入产品"></label>
+            <label>已确认卖点<input id="fact" required maxlength="140" value="有线供电，暖白光" placeholder="只填已确认的特点"></label>
+          </div>
+          <div class="formline"><label>禁用词<input id="exclude" maxlength="90" value="充电，无线" placeholder="多个词用逗号分隔"></label>
+            <button type="submit" class="accent">生成分镜脚本 <svg><use href="#arrow"/></svg></button>
+          </div>
+          <p class="hint" id="feedback" role="status">本机按镜头结构和卖点编排，未调用云端模型。</p>
+        </form>
+        <div id="result" hidden>
+          <div class="resulttop"><strong>拍摄脚本</strong><span>可直接编辑</span></div>
+          <textarea id="draft" aria-label="拍摄脚本"></textarea>
+          <div class="bottom">
+            <button id="copy" class="bare">复制脚本</button>
+            <button id="save" class="dark"><svg><use href="#download"/></svg>导出 Markdown</button>
+          </div>
+        </div>
+        <div id="empty">生成后可逐镜编辑，复制到 LibTV 或导出 Markdown。</div>
+      </div>
+    </div>
+  </section>
+  <footer><span>ViralX <b>·</b> <span id="foot">镜头时间按原片帧率标注</span></span><span>本地导入支持浏览器可解码的短视频，限 3 分钟、200 MB</span></footer>
+</main>
+<script src="/static/studio.js?v=1.2.0"></script>
+</body>
+</html>

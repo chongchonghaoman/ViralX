@@ -34,7 +34,7 @@ SHOTLOOM_SOURCE_COMMIT = "78b65e24a587052ff2c0c4ccae72575295bde34f"
 VALID_ENGINES = {"direct", "auto", "shotloom", "libtv", "skip"}
 VALID_MODEL_SOURCES = {"inherit", "qwen", "custom"}
 DEFAULT_QWEN_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-DEFAULT_QWEN_MODEL = "qwen3-vl-flash"
+DEFAULT_QWEN_MODEL = "qwen3.8-flash"
 
 
 class ShotAnalyzerError(RuntimeError):

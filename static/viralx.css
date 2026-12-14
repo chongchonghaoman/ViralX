@@ -344,6 +344,17 @@ h3 {
   transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
 }
 
+.hero-links, .try-studio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-top: var(--space-lg);
+}
+.hero-links .hero-cta, .try-studio { margin: 0; }
+.try-studio { gap: .45rem; min-height: 44px; color: var(--color-ink); font-size: .95rem; font-weight: 650; text-decoration: none; }
+.try-studio:hover, .source-help a { text-decoration: underline; text-underline-offset: .22em; color: var(--color-ink); }
 .hero-cta:active {
   transform: translateY(1px);
 }

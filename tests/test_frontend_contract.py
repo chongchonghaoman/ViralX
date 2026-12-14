@@ -89,7 +89,7 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn('name="quick_mode" value="full"', self.settings)
         self.assertIn('name="quick_mode" value="evidence"', self.settings)
         self.assertIn('name="model_provider" value="qwen"', self.settings)
-        self.assertIn("Qwen3-VL Flash", self.settings)
+        self.assertIn("Qwen3.8 Flash", self.settings)
         self.assertIn('class="settings-section settings-section--advanced"', self.settings)
         self.assertIn("function selectQuickMode", self.settings_js)
         self.assertIn('model_provider: "qwen"', self.settings_js)
@@ -206,18 +206,19 @@ class FrontendContractTests(unittest.TestCase):
     def test_edgeone_builder_rewrites_versioned_subscription_assets(self):
         home_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.home))
         settings_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.settings))
-        self.assertEqual(home_versions, {"1.1.12"})
+        self.assertEqual(home_versions, {"1.2.0"})
         self.assertEqual(settings_versions, home_versions)
         self.assertIn("const renderStaticUrls", self.build_js)
         self.assertIn('`/static/${filename}${version ? `?v=${version}` : ""}`', self.build_js)
         self.assertNotIn("const assetVersion", self.build_js)
 
-    def test_edgeone_build_carries_the_evidence_contract_module(self):
-        self.assertIn('"evidence_contract.py",', self.build_js)
-        self.assertIn('"__init__.py",', self.build_js)
-        self.assertIn('"paths.py",', self.build_js)
-        self.assertIn('join(projectRoot, "viralx", moduleName)', self.build_js)
-        self.assertIn('join(publicFunctions, "viralx")', self.build_js)
+    def test_edgeone_build_only_stages_public_relay_and_studio(self):
+        self.assertIn('"edge-functions", "api", "[[default]].js"', self.build_js)
+        self.assertIn('new URL(publicApiBaseUrl).origin', self.build_js)
+        self.assertNotIn('join(projectRoot, "viralx"', self.build_js)
+        self.assertNotIn('"cloud-functions"', self.build_js)
+        self.assertIn('"/studio.html"', self.home)
+        self.assertIn('"assets/viralx-gallery.mp4"', self.build_js)
 
     def test_evidence_story_does_not_fragment_on_ultrawide_screens(self):
         self.assertIn('id="evidence-title">从看见视频，到看见结构。</h2>', self.home)
@@ -343,7 +344,8 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("function syncPrimaryActions()", self.home_js)
         self.assertIn("function primaryActionLabel(navigation = false)", self.home_js)
         self.assertIn('offline: "实时分析暂离线"', self.home_js)
-        self.assertIn('server_config_missing: "分析服务配置中"', self.home_js)
+        self.assertIn('server_config_missing: "配置视觉模型"', self.home_js)
+        self.assertIn('location.assign(document.querySelector(".nav-secondary").href)', self.home_js)
         self.assertIn('action.href = "#analysis-studio"', self.home_js)
         self.assertNotIn("window.location.assign(settingsUrl())", self.home_js)
         self.assertNotIn("Connector", self.home_js)

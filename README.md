@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="https://viralx.metrolabs.mobi">在线主页</a> ·
+  <a href="https://viralx.metrolabs.mobi/studio.html">免 Key 体验拉片工作台</a> ·
   <a href="https://metrolabs.mobi/#/project/viralx">作品集案例</a> ·
   <a href="#前后对比与省掉的人工">前后对比</a> ·
   <a href="#我们怎么用-viralx-工作">工作方式</a> ·

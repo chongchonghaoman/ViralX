@@ -54,7 +54,7 @@ DEFAULT_CONFIG = {
     'shot_model_source': 'inherit',
     'shot_model_api_key': '',
     'shot_model_base_url': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-    'shot_model_name': 'qwen3-vl-flash',
+    'shot_model_name': 'qwen3.8-flash',
     'shot_scene_threshold': 27.0,
     'tk_note_asr_backend': 'auto',
     'tk_note_language': 'auto',
@@ -66,9 +66,9 @@ DEFAULT_CONFIG = {
     'model_protocol': 'openai',
     'model_api_key': '',
     'model_base_url': 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-    'model_name': 'qwen3-vl-flash',
+    'model_name': 'qwen3.8-flash',
     'gemini_api_key': '',
-    'gemini_model': 'gemini-3.7-flash',
+    'gemini_model': 'gemini-3.8-flash',
     'openrouter_api_key': '',
     'openrouter_model': 'openrouter/auto',
     'minimax_api_key': '',
@@ -195,6 +195,10 @@ libtv_auth = LibTVAuthManager(PROJECT_ROOT)
 @app.route('/')
 def index():
     return render_template('index.html')
+
+@app.get('/studio.html')
+def studio():
+    return app.send_static_file('studio.html')
 
 @app.route('/settings')
 def settings_page():

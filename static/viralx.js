@@ -362,7 +362,7 @@
     if (runtimeAnalysisReady && !runtimeSearchReady) return "需要搜索 Key";
     return {
       checking: "正在连接服务",
-      server_config_missing: "分析服务配置中",
+      server_config_missing: "配置视觉模型",
       local_config_missing: "完成本机配置",
       offline: "实时分析暂离线",
     }[runtimeBlocker] || "查看实时状态";
@@ -409,7 +409,7 @@
               ? "直链分析在线 · 关键词搜索 Key 待配置"
               : runtimeSearchReady
                 ? "关键词搜索在线 · 视觉分析链待配置"
-                : "分析服务在线 · 搜索与视觉模型配置待补齐";
+                : "服务在线 · 直链分析需设置模型 Key";
           syncPrimaryActions();
           return;
         }
@@ -659,6 +659,10 @@
     const source = byId("keyword")?.value.trim() || "";
     if (!runtimeAnalysisReady) {
       const configurationMissing = ["server_config_missing", "local_config_missing"].includes(runtimeBlocker);
+      if (configurationMissing && !refresh) {
+        location.assign(document.querySelector(".nav-secondary").href);
+        return;
+      }
       showInlineError(configurationMissing
         ? "分析服务已经在线，但当前标签页没有可用的视觉模型配置。请在本标签页打开设置，填写后点击“保存并返回分析页”；新标签页不会共享 Key。"
         : "实时分析服务当前离线。网站内容与方法仍可浏览，服务恢复后可直接在这里开始分析。");

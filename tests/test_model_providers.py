@@ -9,7 +9,7 @@ class ModelProviderTests(unittest.TestCase):
     def test_qwen3_vl_flash_is_the_new_user_default(self):
         config = normalize_model_config({})
         self.assertEqual(config["model_provider"], "qwen")
-        self.assertEqual(config["model_name"], "qwen3-vl-flash")
+        self.assertEqual(config["model_name"], "qwen3.8-flash")
         self.assertEqual(
             config["model_base_url"],
             "https://dashscope.aliyuncs.com/compatible-mode/v1",

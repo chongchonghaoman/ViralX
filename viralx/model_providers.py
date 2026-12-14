@@ -14,17 +14,17 @@ PROXY_FAKE_IP_NETWORKS = (
 
 MODEL_PROVIDER_PRESETS = {
     "qwen": {
-        "label": "Qwen3-VL Flash",
+        "label": "Qwen3.8 Flash",
         "protocol": "openai",
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-        "model": "qwen3-vl-flash",
+        "model": "qwen3.8-flash",
         "vision": True,
     },
     "openai": {
         "label": "OpenAI",
         "protocol": "openai",
         "base_url": "https://api.openai.com/v1",
-        "model": "gpt-4.1-mini",
+        "model": "gpt-6.3-astra",
         "vision": True,
     },
     "anthropic": {
@@ -38,7 +38,7 @@ MODEL_PROVIDER_PRESETS = {
         "label": "Google Gemini",
         "protocol": "gemini",
         "base_url": "https://generativelanguage.googleapis.com",
-        "model": "gemini-3.7-flash",
+        "model": "gemini-3.8-flash",
         "vision": True,
     },
     "deepseek": {

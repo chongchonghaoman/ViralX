@@ -12,6 +12,7 @@ import shutil
 import threading
 import time
 from typing import Any
+from .evidence_contract import source_filename
 
 
 TASK_SCHEMA = "viralx.analysis_task.v1"
@@ -74,8 +75,13 @@ class CheckpointStore:
         except OSError:
             return snapshot
 
-        source = bundle.parent.parent / "source.mp4" if bundle.parent.name == "viralx-evidence" else None
-        if source and source.is_file():
+        source = None
+        if bundle.parent.name == "viralx-evidence":
+            try:
+                source = bundle.parent.parent / source_filename(json.loads(bundle.read_text(encoding="utf-8")))
+            except (OSError, ValueError, AttributeError):
+                pass
+        if source and source.is_file() and not source.is_symlink():
             snapshot["source_video_path"] = str(source)
 
         artifact_dir.mkdir(parents=True, exist_ok=True)

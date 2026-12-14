@@ -2,10 +2,10 @@
   "use strict";
 
   const PROVIDERS = {
-    qwen: { name: "Qwen3-VL Flash", protocol: "openai", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen3-vl-flash", vision: true, keyPlaceholder: "DashScope API Key" },
-    openai: { name: "OpenAI", protocol: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-4.1-mini", vision: true, keyPlaceholder: "OpenAI API Key" },
+    qwen: { name: "Qwen3.8 Flash", protocol: "openai", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen3.8-flash", vision: true, keyPlaceholder: "DashScope API Key" },
+    openai: { name: "OpenAI", protocol: "openai", baseUrl: "https://api.openai.com/v1", model: "gpt-6.3-astra", vision: true, keyPlaceholder: "OpenAI API Key" },
     anthropic: { name: "Anthropic Claude", protocol: "anthropic", baseUrl: "https://api.anthropic.com", model: "claude-sonnet-5", vision: true, keyPlaceholder: "Anthropic API Key" },
-    gemini: { name: "Google Gemini", protocol: "gemini", baseUrl: "https://generativelanguage.googleapis.com", model: "gemini-3.7-flash", vision: true, keyPlaceholder: "Google AI Studio API Key" },
+    gemini: { name: "Google Gemini", protocol: "gemini", baseUrl: "https://generativelanguage.googleapis.com", model: "gemini-3.8-flash", vision: true, keyPlaceholder: "Google AI Studio API Key" },
     deepseek: { name: "DeepSeek", protocol: "openai", baseUrl: "https://api.deepseek.com", model: "deepseek-v4-flash", vision: false, keyPlaceholder: "DeepSeek API Key" },
     openrouter: { name: "OpenRouter", protocol: "openai", baseUrl: "https://openrouter.ai/api/v1", model: "openrouter/auto", vision: true, keyPlaceholder: "OpenRouter API Key" },
     custom: { name: "自定义 API", protocol: "openai", baseUrl: "", model: "", vision: true, keyPlaceholder: "自定义服务的 API Key" },
@@ -17,10 +17,10 @@
     tk_note_language: "auto", tk_note_cookies_from_browser: "", tk_note_proxy: "",
     tk_note_timeout: 1800, video_cache_dir: "./video_cache", model_provider: "qwen",
     model_protocol: "openai", model_api_key: "", model_base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    model_name: "qwen3-vl-flash", gemini_api_key: "", gemini_model: "gemini-3.7-flash", openrouter_api_key: "",
+    model_name: "qwen3.8-flash", gemini_api_key: "", gemini_model: "gemini-3.8-flash", openrouter_api_key: "",
     shot_engine: "direct", shot_model_source: "inherit", shot_model_api_key: "",
     shot_model_base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
-    shot_model_name: "qwen3-vl-flash", shot_scene_threshold: 27,
+    shot_model_name: "qwen3.8-flash", shot_scene_threshold: 27,
     openrouter_model: "openrouter/auto",
     minimax_api_key: "", minimax_base_url: "https://api.minimaxi.com/anthropic",
     minimax_model: "MiniMax-M2.7", min_likes: 5000, output_dir: "./data",

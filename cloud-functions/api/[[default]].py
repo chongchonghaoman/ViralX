@@ -346,7 +346,7 @@ def load_config():
         "model_base_url": os.environ.get("MODEL_BASE_URL", ""),
         "model_name": os.environ.get("MODEL_NAME", ""),
         "gemini_api_key": os.environ.get("GEMINI_API_KEY", ""),
-        "gemini_model": os.environ.get("GEMINI_MODEL", "gemini-3.7-flash"),
+        "gemini_model": os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"),
         "openrouter_api_key": os.environ.get("OPENROUTER_API_KEY", ""),
         "openrouter_model": os.environ.get(
             "OPENROUTER_MODEL",

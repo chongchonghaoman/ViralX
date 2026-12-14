@@ -66,7 +66,7 @@ python web_app.py
   "model_provider": "qwen",
   "model_api_key": "YOUR_MODEL_API_KEY",
   "model_base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-  "model_name": "qwen3-vl-flash",
+  "model_name": "qwen3.8-flash",
   "rapidapi_key": "YOUR_SHARED_RAPIDAPI_KEY_FOR_SEARCH"
 }
 ```
@@ -75,7 +75,7 @@ python web_app.py
 
 ## 配置最终分析模型
 
-ViralX 不再要求普通用户分别配置“镜头模型”和“最终模型”。设置页上方的一套 Base URL、API Key 与模型 ID 直接读取 TK Note 保存的完整原片，并基于平台、字幕与原片时间证据完成终审。推荐 Qwen3-VL Flash；其他服务也可以使用，但所选模型必须具备视频输入能力。只有需要稳定剪辑点索引的专家场景才开启 ShotLoom。
+ViralX 不再要求普通用户分别配置“镜头模型”和“最终模型”。设置页上方的一套 Base URL、API Key 与模型 ID 直接读取 TK Note 保存的完整原片，并基于平台、字幕与原片时间证据完成终审。推荐 Qwen3.8 Flash；其他服务也可以使用，但所选模型必须具备视频输入能力。只有需要稳定剪辑点索引的专家场景才开启 ShotLoom。
 
 本地配置示例：
 
@@ -84,7 +84,7 @@ ViralX 不再要求普通用户分别配置“镜头模型”和“最终模型�
   "analysis_mode": "pipeline",
   "model_provider": "openai",
   "model_api_key": "YOUR_MODEL_API_KEY",
-  "model_name": "gpt-4.1-mini"
+  "model_name": "gpt-6.3-astra"
 }
 ```
 
@@ -133,11 +133,25 @@ $viralx 搜索 camping light，并分析点赞数高于 5000 的候选视频
 
 本地 Flask 另外提供 `/api/settings`、`/api/cache/clear`、`/api/export-obsidian` 和 `/api/libtv/auth/*`；公开 Worker 不挂载这些本地管理接口。
 
+## 本地拉片与模型分析
+
+[打开拉片工作台](https://viralx.metrolabs.mobi/studio.html) 或在本地 Flask 打开 `/studio.html`。点第三个镜头核对亮灯，再进入「复刻脚本」切换有线款和充电款。样片为原创 3D 渲染，4 段时间轴按帧核对。点「自动拆镜」可用浏览器重新计算。
+
+导入浏览器可播放的视频（最长 180 秒、最大 200 MB）时，浏览器最多比较 180 个采样帧，优先检测显著画面变化，连续长镜头则尝试按动静变化分段。拖动进度条可新增分段，选中后续分段可与前段合并。该页用本地规则编排可编辑初稿，不上传素材，不调用模型，不判断评论或台词。编辑前先定好分段与产品资料，修改二者会清空当前初稿。
+
+首页的直链分析和关键词检索使用独立的联网服务。在线直链限 TikTok、抖音，须配置视觉模型。搜索还需 RapidAPI。模型预设只影响新选择，已有的显式模型 ID 会保留。切换服务商时请确认模型 ID、区域、账号权限和费用。
+
+- OpenAI 官方地址加 `gpt-6.3-astra` 使用 [Responses 视频工具](https://developers.openai.com/api/docs/guides/tools-video-understanding)。原片上传至 Files API，完成或出错后尝试删除，证据包中 `remote_file_cleanup` 记录是否确认删除。仅提交有权上传的素材。
+- 兼容协议只在媒体大小、类型或格式不支持时改用抽帧。抽帧携带真实显示时间，既不能证明帧间动作，也不能作为音频证据。
+
 ## 测试与构建
 
 ```bash
 python -m unittest discover -s tests -v
 npm run build:edgeone
+node --test tests/edge-relay.test.mjs
 ```
+
+生产构建需设置 `VIRALX_PUBLIC_API_BASE_URL` 为当前 Worker 的 HTTPS 根地址。构建只将静态页面和有路径白名单的 Edge Function 放入 `public/`，模型和视频处理由 Worker 负责。旧版 Python Cloud Functions 保留用于兼容测试，不再随静态包发布。Windows 启动脚本将公开任务缓存放在独立目录，避免清理本地工作素材。
 
 设计与动效约束见 [DESIGN.md](DESIGN.md)。

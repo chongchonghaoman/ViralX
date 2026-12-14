@@ -19,6 +19,7 @@ import shutil
 import threading
 import time
 from typing import Any
+from urllib.parse import urlsplit
 
 from flask import Flask, jsonify, make_response, request
 
@@ -26,7 +27,7 @@ from .model_providers import normalize_model_config
 from . import web_app
 
 
-WORKER_VERSION = "1.8.1"
+WORKER_VERSION = "1.9.0"
 WORKER_ID = "viralx-home-worker"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
@@ -220,6 +221,12 @@ def _request_config() -> dict[str, Any]:
         "model_base_url": "X-ViralX-Model-Base-URL",
         "model_name": "X-ViralX-Model-Name",
     }
+    if _has_model_override():
+        # Never send the host's credentials to a visitor-selected provider.
+        for field in ("model_api_key", "gemini_api_key", "openrouter_api_key", "minimax_api_key"):
+            config[field] = ""
+        if request.headers.get("X-ViralX-Model-Provider"):
+            config["model_name"] = config["model_base_url"] = ""
     for field, header in string_headers.items():
         value = request.headers.get(header, "").strip()
         if value:
@@ -243,6 +250,24 @@ def _request_config() -> dict[str, Any]:
     # Public visitors cannot select a local browser cookie store, proxy, LibTV
     # account, filesystem path, or pipeline implementation on the owner's PC.
     return normalize_model_config(config, allow_private_custom=False)
+
+
+def _has_model_override():
+    return any(request.headers.get(f"X-ViralX-Model-{field}", "").strip()
+               for field in ("Provider", "Protocol", "Base-URL", "Name"))
+
+
+def _public_source_allowed(keyword: str) -> bool:
+    if not web_app.is_video_url(keyword):
+        return True
+    try:
+        url = urlsplit(keyword)
+        host = (url.hostname or "").lower()
+        return (not url.username and not url.password and url.port in (None, 80, 443)
+                and "\\" not in url.netloc and any(host == domain or host.endswith("." + domain)
+                for domain in ("tiktok.com", "douyin.com", "iesdouyin.com")))
+    except ValueError:
+        return False
 
 
 def _cleanup_expired_cache(config: dict[str, Any]) -> None:
@@ -361,6 +386,13 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
             if not requested_headers.issubset(ALLOWED_REQUEST_HEADERS):
                 return jsonify({"status": "error", "message": "Requested headers are not allowed"}), 403
             return make_response("", 204)
+        if request.method == "POST":
+            if _has_model_override() and not request.headers.get("X-ViralX-Model-Key", "").strip():
+                return jsonify({"status": "error", "message": "更换模型时请一并填写该服务的 API Key。"}), 400
+            if request.path in {"/api/analyze", "/api/jobs"}:
+                body = request.get_json(silent=True)
+                if not isinstance(body, dict) or not _public_source_allowed(str(body.get("keyword") or "").strip()):
+                    return jsonify({"status": "error", "message": "在线分析支持 TikTok、抖音链接或关键词。"}), 400
         return None
 
     @app.after_request

@@ -9,12 +9,12 @@
   <title>ViralX · 设置</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.1.12') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.1.12') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.2.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.2.0') }}">
   <script defer src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.1.12') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.1.12') }}"></script>
-  <script defer src="{{ url_for('static', filename='settings.js', v='1.1.12') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.2.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.2.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='settings.js', v='1.2.0') }}"></script>
 </head>
 <body class="settings-page">
   <a class="skip-link" href="#settings-form">跳到设置表单</a>
@@ -118,7 +118,7 @@
             <div class="quick-model-card__head">
               <div>
                 <span class="recommend-pill">步骤 02 · 推荐模型</span>
-                <h3>Qwen3-VL Flash</h3>
+                <h3>Qwen3.8 Flash</h3>
                 <p id="quick-model-copy">推荐配置已填好，也可以接入第三方兼容服务。</p>
                 <small class="quick-model-requirement">所选模型需要具备视频识别能力。</small>
               </div>
@@ -137,8 +137,8 @@
               </div>
               <div class="settings-field">
                 <label for="model_name">模型名称</label>
-                <input type="text" id="model_name" name="model_name" data-mono="true" aria-describedby="model-name-note" placeholder="qwen3-vl-flash">
-                <small class="field-note" id="model-name-note">推荐 qwen3-vl-flash；第三方服务请填写它实际提供的模型 ID。</small>
+                <input type="text" id="model_name" name="model_name" data-mono="true" aria-describedby="model-name-note" placeholder="qwen3.8-flash">
+                <small class="field-note" id="model-name-note">推荐 qwen3.8-flash。OpenAI 的 gpt-6.3-astra 会上传原片到 Files API，分析结束后尝试删除。模型调用按服务商标准计费。</small>
               </div>
             </div>
           </div>
@@ -238,7 +238,7 @@
               <div class="fixed-flow-note fixed-flow-note--shots" role="note">
                 <span>推荐链路</span>
                 <div>
-                  <strong><span id="shot-model-inherited-name">qwen3-vl-flash</span> 直接读取 TK Note 完整原片</strong>
+                  <strong><span id="shot-model-inherited-name">qwen3.8-flash</span> 直接读取 TK Note 完整原片</strong>
                   <p>原片是视觉事实主源。ShotLoom 只在你需要稳定的镜头边界、关键帧索引或逐镜审计时提供专业增强。</p>
                 </div>
               </div>
@@ -278,7 +278,7 @@
                       <label for="shot_model_source">模型来源</label>
                       <select id="shot_model_source" name="shot_model_source">
                         <option value="inherit">复用上方视觉模型</option>
-                        <option value="qwen">单独使用 Qwen3-VL Flash</option>
+                        <option value="qwen">单独使用 Qwen3.8 Flash</option>
                         <option value="custom">自定义 OpenAI-compatible</option>
                       </select>
                       <small class="field-note">默认复用上方视觉模型，不需要第二把 Key。</small>
@@ -299,7 +299,7 @@
                     </div>
                     <div class="settings-field" data-shot-model-field="model">
                       <label for="shot_model_name">镜头模型名称</label>
-                      <input type="text" id="shot_model_name" name="shot_model_name" data-mono="true" placeholder="qwen3-vl-flash">
+                      <input type="text" id="shot_model_name" name="shot_model_name" data-mono="true" placeholder="qwen3.8-flash">
                     </div>
                   </div>
                 </div>
@@ -332,16 +332,16 @@
           <details class="advanced-disclosure" id="models">
             <summary>
               <span><strong>视觉模型与接口</strong><small>同一模型负责完整原片理解与证据终审</small></span>
-              <em id="model-summary">Qwen3-VL Flash</em>
+              <em id="model-summary">Qwen3.8 Flash</em>
             </summary>
             <div class="advanced-disclosure__body">
               <fieldset class="provider-picker" aria-describedby="provider-help">
                 <legend>视觉模型服务商</legend>
-                <p class="field-note" id="provider-help">Qwen3-VL Flash 是推荐项；切换服务商会自动填写上方参数，完整分析请选择具备视频识别能力的模型。</p>
+                <p class="field-note" id="provider-help">Qwen3.8 Flash 是推荐项；切换服务商会自动填写上方参数，完整分析请选择具备视频识别能力的模型。</p>
                 <div class="provider-grid">
                   <label class="provider-option provider-option--recommended">
                     <input type="radio" name="model_provider" value="qwen">
-                    <span><strong>Qwen3-VL Flash</strong><small>推荐 · 视频识别与脚本共用一把 Key</small></span>
+                    <span><strong>Qwen3.8 Flash</strong><small>推荐 · 视频识别与脚本共用一把 Key</small></span>
                   </label>
                   <label class="provider-option">
                     <input type="radio" name="model_provider" value="openai">
@@ -373,7 +373,7 @@
               <div class="provider-config" id="provider-config">
                 <div class="provider-summary" aria-live="polite">
                   <span>当前接口</span>
-                  <strong id="provider-name">Qwen3-VL Flash</strong>
+                  <strong id="provider-name">Qwen3.8 Flash</strong>
                   <code id="provider-endpoint">https://dashscope.aliyuncs.com/compatible-mode/v1</code>
                 </div>
                 <div class="settings-grid">
