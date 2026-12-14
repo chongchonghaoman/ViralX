@@ -56,6 +56,8 @@ _RISK = re.compile(
     r"[0-9.]+\s*(?:hz|ms|mah|mm|cm|厘米|毫米|瓦|分贝|毫秒|小时|元)|"
     r"真爱|顺滑|顺畅|不卡|很稳|真稳|挺稳|快又准|快准狠|高效|精准|易用|舒服|舒适|不输|超顺|省力|挺好|好用|贴心|刚好合适|没得挑|离不开|高端|光滑|轻盈|沉浸|精致|手感|踏实|真香|一粒不剩|轻松|特别棒|不费[劲力]|耐用|丝滑|流畅|全网|下单|抢购|优惠|折扣|半价|原价", re.I)
 _FACT = re.compile(
+    r"磁轴鼠标|磁轴开关|磁轴耳机|磁轴手柄|换掉|换上|替换掉|替换成|拆掉|拆下|拆装|改造|装上|改成|换成|"
+    r"塑料|锌壳|铝壳|碳纤维|铝合金|合金|硅胶|材质|轻便|方便携带|随身携带|省力|更方便|更好|更优|更强|"
     r"[A-Za-z]{2,}[A-Za-z0-9._-]*|\d+(?:\.\d+)?%?|旗舰|顶级|升级|性能|表现优异|强大|省空间|自定义|调校|换色|反应|响应|"
     r"轻巧|便携|轻量|磁性|锌合金|专属|金属|透明外壳|白键|黑键|白色|黑色|灰色|红色|侧键|触发|复位|换件|改装|更换|替换|原厂|型号|"
     r"悬空展示|固定安装|稳固|贴灯|启动|开机|电源键|定时|配件|拆装|拔键|拆机|拆下键帽|拆卸键帽|拆开键盘|快速触发|调节触发|快拆|热插拔|防水|可调|遥控|声控|触控|免打孔|"
@@ -99,6 +101,20 @@ def _aligned(text, observed, fact):
     if not text or _unsafe(text, fact) or _NEW_PLOT.search(text):
         return False
     return all(not re.search(p, text) or re.search(p, observed) for p in _VISUAL_CUES)
+
+
+def _grounded_line(line, observed, fact):
+    """An original testimonial is not evidence for our own product."""
+    if not _aligned(line, observed, fact) or line in ("留现场声", "无口播", "未采集", "无台词"):
+        return ""
+    if re.search(r"比.{0,10}更|更[加优好方便轻稳强]|提升|优于|改善|改进|改良|升级|优化|方便|轻便|体验", line):
+        return ""
+    # Require the proposed operation and the product capability independently.
+    # Describing a replacement in the source subtitles alone is insufficient.
+    if re.search(r"换[掉上成]|更换|替换|拆[下装开掉]|拔[下出]|装上|改装", line):
+        if not re.search(r"换[掉上成]|更换|替换|拆[下装开掉]|拔[下出]|装上|改装", observed):
+            return ""
+    return line
 
 
 def _framing(obs):
@@ -257,9 +273,7 @@ def _filming_plan(target, fact, result, source, timing):
                 not last and re.search("切至|再切|切到|切尾|切回|段尾|淡出", action)):
             action = default_action
         caption = _clean_line(field("caption"), 12)
-        line = field("line")
-        if not _aligned(line, observed, fact) or line in ("留现场声", "无口播", "未采集", "无台词"):
-            line = ""
+        line = _grounded_line(field("line"), observed, fact)
         if not _aligned(caption, observed, fact):
             caption = name
         if replacement:
@@ -278,7 +292,7 @@ def _filming_plan(target, fact, result, source, timing):
             name, caption = shots[-1]["name"], shots[-1]["caption"]
         sound = field("sound")
         if (replacement or not _aligned(sound, observed, fact)
-                or re.search(r"说|人声|台词|配音|朗读|轻声|无声|音效|无噪|无杂|旁白|无现场声|左右声道|耳麦|\+", sound)
+                or re.search(r"说|人声|台词|配音|朗读|轻声|无声|音效|无噪|无杂|旁白|无现场声|左右声道|耳麦|贴唇|嘴前|\+", sound)
                 or len(sound) < 9):
             sound = _ambience(observed)
         detail = _visual_product_detail(observed, fact)

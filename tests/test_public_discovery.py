@@ -256,6 +256,16 @@ class DiscoveryTests(TestCase):
             chosen = focus(f"switch to pressing {b}", "手在键盘上", "磁轴键盘", f"pressing {a}")
             self.assertEqual(chosen[2], f"从 {a} 换到 {b}")
 
+    def test_product_attributes_and_testimonials_do_not_leak_into_adjacent_props(self):
+        result = {key: "近景，人物举起键盘，背景保留显示器和桌面的位置。" for key in shooting_plan.script_keys(3)}
+        result.update(line1="它能更优，我先换掉塑料外壳。", line2="随身携带更方便。",
+                      shot2="中景，演员靠墙握键盘。切回手持磁轴鼠标，背景电竞桌与显示器保持一致。",
+                      line3="我把键盘放在桌上。")
+        source = [("手持键盘侧边", "图"), ("手握鼠标", "图"), ("键盘在桌面上", "图")]
+        shots = shooting_plan._filming_plan("磁轴键盘", "磁轴键盘", result, source, shooting_plan.shot_timing(18, 3))
+        self.assertNotIn("磁轴鼠标", shots[1]["action"])
+        self.assertEqual([s["line"] for s in shots], ["", "", "我把键盘放在桌上。"])
+
     def test_unrelated_video_only_lends_its_composition(self):
         result = {k: "示范原片中的搅拌动作" for k in shooting_plan.script_keys(3)}
         result["match"] = "not_visible"

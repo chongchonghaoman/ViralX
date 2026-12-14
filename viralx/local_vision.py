@@ -64,7 +64,9 @@ def _generate(root, folder, prompt, keys, frames=()):
     command = [
         str(root / ("llama-mtmd-cli.exe" if frames else "llama-cli.exe")), "-m", str(root / "model.gguf"),
         "-f", "prompt.txt", "-jf", "schema.json", "-ngl", "99", "-t", "4", "-c", "8192",
-        "-n", "1150" if frames else "3000", "--temp", "0.15" if frames else "0.2", "--no-warmup",
+        # Reopening the same reference should not intentionally vary its script.
+        "-n", "1150" if frames else "3000", "--temp", "0.15" if frames else "0.2",
+        "--seed", "42", "--no-warmup",
     ]
     if frames:
         command.extend(["--mmproj", str(root / "mmproj.gguf"), "--image-max-tokens", "180", "--image-min-tokens", "64"])
