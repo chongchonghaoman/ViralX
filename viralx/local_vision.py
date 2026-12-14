@@ -86,7 +86,7 @@ def _generate(root, folder, prompt, keys, frames=()):
         raise ValueError("incomplete visual observations")
     if "match" in keys and data["match"] not in _STATES:
         raise ValueError("invalid target status")
-    return {k: _plain(data[k]) for k in keys}
+    return {k: data[k] if k == "match" else _plain(data[k]) for k in keys}
 
 
 def _infer(root, folder, frames, target, brief):

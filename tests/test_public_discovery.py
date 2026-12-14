@@ -111,6 +111,14 @@ class DiscoveryTests(TestCase):
             self.assertEqual(parts[1]["candidates"][0]["source_url"], URL)
             self.assertEqual(parts[-1]["failed_videos"], 0)
 
+    def test_not_visible_state_survives_text_cleanup(self):
+        answer = {key: "正常文案" for key in local_vision._SCRIPT}
+        answer["match"] = "not_visible"
+        with patch.object(local_vision.subprocess, "run") as run:
+            run.return_value.stdout = json.dumps(answer).encode()
+            result = local_vision._generate(self.root, self.root, "brief", local_vision._SCRIPT)
+            self.assertEqual(result["match"], "not_visible")
+
     def test_two_pass_report_keeps_product_claims_out_of_observations(self):
         video = {"title": "coffee grinder", "evidence_bundle": {"visual_mode": "direct",
                  "video_input": {"duration_seconds": 12}, "target_product": "磨豆机", "product_info": "拆洗方便"}}

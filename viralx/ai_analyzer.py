@@ -1468,7 +1468,8 @@ class AIAnalyzer:
                 'model_status': 'not_run',
             }
 
-        emit('collection', 'running', 'TK Note 正在采集原片、字幕与元数据', 24)
+        emit('collection', 'running', 'TK Note 正在获取原片与原帖数据' if self.local_vision
+             else 'TK Note 正在采集原片、字幕与元数据', 24)
         try:
             prepare_kwargs = {'force': force_collect}
             if media_url:
@@ -1567,6 +1568,7 @@ class AIAnalyzer:
             'shot-analysis',
             'blocked' if shot_evidence_error else 'complete',
             (
+                'Qwen3-VL 将按时间顺序读取原片抽帧' if self.local_vision else
                 '视觉模型将直接读取完整原视频'
                 if direct_video_mode else
                 '只采集模式：镜头分析与最终模型已跳过'
