@@ -26,6 +26,18 @@ _ALIASES = {
     "保温杯": "insulated tumbler", "筋膜枪": "massage gun", "空气炸锅": "air fryer",
 }
 _TTL = 6 * 3600
+_HALL = "hall effect keyboard"
+_KEYBOARD_QUERY = re.compile(
+    r"(?:(?:电竞|游戏)?(?:磁轴|磁性轴|霍尔(?:效应)?(?:磁轴|轴)?)(?:电竞|游戏)?键盘|磁轴|"
+    r"(?:hall(?:effect)?|magnetic(?:axis|switch(?:es)?)?|he)(?:gaming)?keyboards?)"
+)
+_SYNONYMS = {
+    _HALL: ("magnetic switch keyboard", "magnetic axis keyboard"),
+    "picture lights": ("art lights",),
+    "coffee grinder": ("coffee mill",),
+    "camping lantern": ("camping light",),
+    "insulated tumbler": ("insulated travel mug",),
+}
 
 
 class DiscoveryError(Exception):
@@ -46,15 +58,33 @@ def search_phrase(keyword):
         raise DiscoveryError("请输入简短的产品名称，例如照画灯或 coffee grinder。")
     if phrase in _ALIASES:
         return _ALIASES[phrase]
+    if _KEYBOARD_QUERY.fullmatch(re.sub(r"[\s_-]+", "", phrase)):
+        return _HALL
     if re.fullmatch(r"照画灯|壁画灯|画框灯|picture lights?", phrase):
         return "picture lights"
     if re.search(r"[\u4e00-\u9fff]", phrase):
-        return local_vision.english_query(phrase) or phrase
+        translated = local_vision.english_query(phrase)
+        if translated and _KEYBOARD_QUERY.fullmatch(re.sub(r"[\s_-]+", "", translated)):
+            return _HALL
+        return translated or phrase
     return phrase
 
 
 def _score(query, text):
     text = text.casefold()
+    compact = re.sub(r"[\W_]+", "", text)
+    if query == _HALL:
+        # A magnetic case, removable top frame or wrist rest is not switch evidence.
+        if "磁轴键盘" in compact or "霍尔键盘" in compact:
+            return 10
+        board = any(term in compact for term in ("keyboard", "keeb", "键盘"))
+        if board and any(term in compact for term in ("halleffect", "magneticswitch", "磁轴", "霍尔轴")):
+            return 10
+        if re.search(r"wooting(?:60|80|two)he|falchionacehfx", compact):
+            return 9
+        if board and "rapidtrigger" in compact and re.search(r"(?:\d{2,3}|#)he\b|#hekeyboard", text):
+            return 7
+        return 0
     if query == "picture lights":
         if TikTokViralAnalyzer.PICTURE_LIGHT_NEGATIVE.search(text):
             return 0
@@ -65,7 +95,8 @@ def _score(query, text):
     if not terms:
         return 0
     terms = [word.removesuffix("s") if len(word) > 3 else word for word in terms]
-    compact = re.sub(r"[\W_]+", "", text)
+    if any(re.sub(r"[\W_]+", "", alt) in compact for alt in _SYNONYMS.get(query, ())):
+        return 8
     if "".join(terms) in compact:
         return 9
     hits = sum(word in compact for word in terms)
@@ -194,16 +225,7 @@ def _links(values):
     return [v for v in values if isinstance(v, str) and _POST.fullmatch(v)][:8] if isinstance(values, list) else []
 
 
-def discover(keyword, minimum, cache_dir, refresh=False):
-    query = search_phrase(keyword)
-    store = Path(cache_dir) / "public-index"
-    store.mkdir(parents=True, exist_ok=True)
-    for old in store.glob("*.json"):
-        try:
-            if time.time() - old.stat().st_mtime > 24 * 3600:
-                old.unlink()
-        except OSError:
-            pass
+def _lookup(query, store, refresh):
     path = store / (hashlib.sha256(query.encode()).hexdigest() + ".json")
     cached = _read(path)
     urls = _links(cached.get("urls"))
@@ -221,14 +243,47 @@ def discover(keyword, minimum, cache_dir, refresh=False):
                 notice = "本次索引未返回新原帖，已复查上次收录。"
         except DiscoveryError as exc:
             notice = str(exc)
+    return urls, source, notice
+
+
+def discover(keyword, minimum, cache_dir, refresh=False):
+    query = search_phrase(keyword)
+    store = Path(cache_dir) / "public-index"
+    store.mkdir(parents=True, exist_ok=True)
+    for old in store.glob("*.json"):
+        try:
+            if time.time() - old.stat().st_mtime > 24 * 3600:
+                old.unlink()
+        except OSError:
+            pass
+    urls, source, notice = _lookup(query, store, refresh)
     # Optional operator-provided set of previously collected *public* links.
     library = _links(_read(Path(os.getenv("VIRALX_CACHE_DIR") or cache_dir) / "references.json").get(query))
     items = [(query, u, source, store, refresh) for u in urls]
     items.extend((query, u, "library", store, refresh) for u in library[:3] if u not in urls)
-    if not items:
-        raise DiscoveryError(notice or f"公开索引中没有找到「{query}」对应的 TikTok 原帖，请换一个具体品类。")
+    alternatives = _SYNONYMS.get(query, ())
+    # Re-score previously verified descriptions under equivalent terms without
+    # sending another request or extending the lifetime of the cached evidence.
+    if not refresh:
+        for alt in alternatives:
+            prior = _read(store / (hashlib.sha256(alt.encode()).hexdigest() + ".json"))
+            if time.time() - float(prior.get("time") or 0) > _TTL:
+                continue
+            for u in _links(prior.get("urls")):
+                meta = store / (u.rsplit("/", 1)[-1] + ".post.json")
+                if u not in urls and meta.is_file() and time.time() - meta.stat().st_mtime < _TTL:
+                    items.append((query, u, "index-cache", store, False))
     with ThreadPoolExecutor(max_workers=3) as pool:
         matches = {v["video_id"]: v for v in pool.map(_verified_post, items) if v}
+        if alternatives and not notice and not matches:
+            alt = alternatives[0]
+            extra, extra_source, notice = _lookup(alt, store, refresh)
+            seen = {item[1] for item in items}
+            supplement = [(query, u, extra_source, store, refresh) for u in extra if u not in seen]
+            items.extend(supplement)
+            matches.update({v["video_id"]: v for v in pool.map(_verified_post, supplement) if v})
+    if not items:
+        raise DiscoveryError(notice or f"公开索引中没有找到「{query}」对应的 TikTok 原帖，请换一个具体品类。")
     eligible = [v for v in matches.values() if v["likes"] >= minimum]
     if not eligible:
         if matches:

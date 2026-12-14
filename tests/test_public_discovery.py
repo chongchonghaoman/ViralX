@@ -37,6 +37,27 @@ class DiscoveryTests(TestCase):
         self.assertEqual(search._score("coffee grinder", "coffee mug"), 0)
         self.assertIsNone(search._post_data("coffee grinder", URL, "public-index", {**POST, "id": "42"}))
 
+    def test_keyboard_category_and_model_do_not_require_literal_axis(self):
+        for phrase in ("磁轴键盘", "磁轴 键盘", "霍尔效应键盘", "magnetic axis keyboard",
+                       "magnetic switch keyboard", "Hall-effect keyboards"):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(search.search_phrase(phrase), "hall effect keyboard")
+        for title in ("Gaming keyboard with ROG HFX magnetic switches", "Modding the Wooting 80HE",
+                      "My first #halleffect #keyboard", "AULA WIN68 HE #magneticswitches #keyboard"):
+            self.assertGreater(search._score("hall effect keyboard", title), 0)
+        for title in ("Keyboard with magnetic top frames", "Hall effect controller review",
+                      "Magnetic gaming keyboard cover", "mechanical keyboard and mouse"):
+            self.assertEqual(search._score("hall effect keyboard", title), 0)
+
+    def test_keyboard_uses_alternate_terminology_when_first_search_is_empty(self):
+        info = {**POST, "description": "Magnetic switches on this gaming keyboard"}
+        with patch.object(search, "_index", side_effect=[[], [URL]]) as index, \
+                patch.object(YoutubeDL, "extract_info", return_value=info):
+            rows, _, _ = search.discover("磁轴键盘", 5000, self.root)
+            self.assertEqual(rows[0]["video_id"], VIDEO_ID)
+            self.assertEqual([item.args[0] for item in index.call_args_list],
+                             ["hall effect keyboard", "magnetic switch keyboard"])
+
     def test_sse_index_filters_and_uses_domain(self):
         content = json.dumps({"results": [{"url": URL, "text": "coffee grinder"}]})
         event = {"result": {"content": [{"type": "text", "text": content}]}}
