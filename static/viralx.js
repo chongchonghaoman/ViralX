@@ -473,26 +473,77 @@
     return /^#\s+\S/.test(report) ? report : `# ${title}\n\n${report}`;
   }
 
-  function buildReportOutline(modalContent) {
+  function buildReportOutline(modalContent, isScript) {
     const outline = byId("report-outline");
     outline.replaceChildren();
     const label = document.createElement("span");
     label.className = "report-outline__label";
-    label.textContent = "报告目录";
+    label.textContent = isScript ? "拍摄目录" : "报告目录";
     outline.appendChild(label);
-
-    modalContent.querySelectorAll("h2").forEach((heading, index) => {
+    const headings = [...modalContent.querySelectorAll(isScript ? "h2,h3,h4" : "h2")];
+    byId("report-reading").classList.toggle("without-outline", !headings.length);
+    headings.forEach((heading, index) => {
       const sectionNumber = String(index + 1).padStart(2, "0");
       heading.dataset.section = sectionNumber;
       heading.id = `report-section-${index + 1}`;
+      const shot = heading.textContent.match(/^镜 (\d+) · (.+?) 秒 · (.+)$/);
       const button = document.createElement("button");
       button.type = "button";
-      button.innerHTML = `<span>${sectionNumber}</span>${escapeHtml(heading.textContent || `第 ${index + 1} 节`)}`;
+      const number = document.createElement("span");
+      number.textContent = shot ? shot[1] : isScript ? "·" : sectionNumber;
+      button.append(number, shot ? shot[3] : heading.textContent);
+      if (shot) {
+        button.className = "outline-shot";
+        button.setAttribute("aria-label", heading.textContent);
+        heading.classList.add("shooting-heading");
+        const range = document.createElement("span");
+        range.textContent = shot[2] + " 秒";
+        heading.replaceChildren("镜 " + shot[1] + " · " + shot[3], range);
+      }
       button.addEventListener("click", () => {
         heading.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        outline.querySelector("[aria-current]")?.removeAttribute("aria-current");
+        button.setAttribute("aria-current", "location");
       });
       outline.appendChild(button);
     });
+  }
+
+  function toSrtTime(seconds) {
+    const ms = Math.round(seconds * 1000);
+    const parts = [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60, Math.floor(ms / 1000) % 60];
+    return parts.map(n => String(n).padStart(2, "0")).join(":") + "," + String(ms % 1000).padStart(3, "0");
+  }
+
+  function subtitleTrack(markdown) {
+    const blocks = markdown.split(/^#### 镜 \d+ · /m).slice(1);
+    const cues = [];
+    let previous = 0;
+    for (const block of blocks) {
+      const times = block.match(/^(\d+(?:\.\d+)?)–(\d+(?:\.\d+)?) 秒 · /);
+      const text = block.match(/^- \*\*屏幕字幕\*\* (.+)$/m)?.[1]?.trim();
+      if (!times || !text || Number(times[1]) !== previous || Number(times[2]) <= previous) return "";
+      previous = Number(times[2]);
+      cues.push(`${cues.length + 1}\r\n${toSrtTime(Number(times[1]))} --> ${toSrtTime(previous)}\r\n${text}`);
+    }
+    return cues.length ? cues.join("\r\n\r\n") + "\r\n" : "";
+  }
+
+  function saveReportFile(subtitles) {
+    const text = subtitles ? subtitleTrack(currentModalMarkdown) : currentModalMarkdown;
+    if (!text) return;
+    const type = subtitles ? "application/x-subrip" : "text/markdown";
+    const url = URL.createObjectURL(new Blob([text], {type: type + ";charset=utf-8"}));
+    const link = document.createElement("a");
+    const product = currentModalMarkdown.match(/^\*\*(.+?) · [\d.]+ 秒 · \d+ 镜拍摄脚本\*\*$/m)?.[1] || byId("modal-title").textContent;
+    const author = currentModalMarkdown.match(/^- \*\*参考来源\*\* (@[\w.-]+)/m)?.[1];
+    const basename = ["ViralX", product, author].filter(Boolean).join("-").replace(/[\\/:*?"<>|\s]/g, "-").slice(0, 96);
+    link.download = basename + (subtitles ? ".srt" : ".md");
+    link.href = url;
+    byId("modal").appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
 
   function setReportView(view) {
@@ -502,8 +553,11 @@
     byId("report-reading").hidden = sourceMode;
     byId("markdown-source").hidden = !sourceMode;
     toggle.setAttribute("aria-pressed", String(sourceMode));
-    toggle.textContent = sourceMode ? "返回阅读视图" : "查看 MD 源码";
     copyButton.hidden = !sourceMode;
+    const scriptMode = byId("modal").classList.contains("shooting-script");
+    byId("save-script-btn").hidden = !scriptMode || sourceMode;
+    byId("save-srt-btn").hidden = !scriptMode || sourceMode || !subtitleTrack(currentModalMarkdown);
+    toggle.textContent = sourceMode ? "返回阅读视图" : scriptMode ? "MD 源码" : "查看 MD 源码";
     if (sourceMode) byId("modal-source").parentElement.focus();
   }
 
@@ -530,7 +584,15 @@
       table.before(scroller);
       scroller.appendChild(table);
     });
-    buildReportOutline(modalContent);
+    const isScript = title === "复刻脚本";
+    modal.classList.toggle("shooting-script", isScript);
+    buildReportOutline(modalContent, isScript);
+    if (isScript) modalContent.querySelectorAll("li > strong:first-child").forEach(label => {
+      if (label.textContent === "口播") label.parentElement.classList.add("voice-line");
+    });
+    modalContent.scrollTop = 0;
+    byId("report-outline").scrollTop = 0;
+    byId("report-outline").scrollLeft = 0;
     byId("modal-source").textContent = currentModalMarkdown;
     const lineCount = currentModalMarkdown.split(/\r?\n/).length;
     byId("source-stats").textContent = `${lineCount} 行 · ${currentModalMarkdown.length.toLocaleString("zh-CN")} 字符`;
@@ -955,7 +1017,12 @@
       if (provider === "local-qwen") {
         const preview = document.createElement("p");
         preview.className = "script-preview";
-        preview.textContent = video.remake_script.replaceAll("**", "").replace(/^- /gm, "");
+        const summary = video.remake_script.split(/^### /m, 1)[0];
+        preview.textContent = summary.replaceAll("**", "").replace(/^- /gm, "").trim();
+        const count = (video.remake_script.match(/^#### 镜 /gm) || []).length;
+        if (count) {
+          remake.querySelector("button").textContent = `打开复刻脚本 · ${count} 镜与字幕`;
+        }
         remake.querySelector("button").before(preview);
       }
       card.appendChild(remake);
@@ -1144,6 +1211,8 @@
     byId("focus-source").addEventListener("click", () => byId("keyword").focus());
     byId("source-toggle-btn").addEventListener("click", toggleMarkdownSource);
     byId("copy-source-btn").addEventListener("click", copyMarkdownSource);
+    byId("save-script-btn").addEventListener("click", () => saveReportFile(false));
+    byId("save-srt-btn").addEventListener("click", () => saveReportFile(true));
     byId("keyword").addEventListener("input", syncPrimaryActions);
     byId("keyword").addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {

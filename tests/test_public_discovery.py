@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from yt_dlp import YoutubeDL
 
-from viralx import local_vision, public_discovery as search, web_app, worker_server
+from viralx import local_vision, public_discovery as search, shooting_plan, web_app, worker_server
 from viralx.ai_analyzer import AIAnalyzer, OpenAICompatibleAnalyzer, _primary_script
 from viralx.video_ingest import VideoIngestError
 from viralx.evidence_contract import grounding_error
@@ -146,28 +146,30 @@ class DiscoveryTests(TestCase):
             wait.assert_called_once_with(2)
 
     def test_brief_is_not_amplified_into_unsupported_claims(self):
-        script = {k: "近景拿起杯子" for k in local_vision._SCRIPT}
+        script = {k: "近景拿起杯子" for k in shooting_plan.script_keys(3)}
         script["line2"] = "一甩全清，不沾不堵"
         script["shot2"] = "倒扣，粉屑自动滑落"
-        checked = local_vision._adapt(script, "可拆卸接粉杯，清洁方便。突出早晨。")
-        self.assertEqual(checked["line2"], "可拆卸接粉杯，清洁方便")
-        self.assertNotIn("自动滑落", checked["shot2"])
+        brief = "可拆卸接粉杯，清洁方便。突出早晨。"
+        checked = shooting_plan._filming_plan("磨豆机", brief, local_vision._selling_point(brief),
+                                               script, 3, shooting_plan.shot_timing(15, 3))
+        self.assertEqual(checked[1]["line"], "可拆卸接粉杯，清洁方便")
+        self.assertNotIn("自动滑落", checked[1]["action"])
         self.assertEqual(local_vision._selling_point("有线供电，暖白光。不得宣传无线、免打孔。"), "有线供电，暖白光")
         self.assertEqual(local_vision._selling_point("禁止写成可充电，不能承诺免打孔"), "")
 
     def test_not_visible_state_survives_text_cleanup(self):
-        answer = {key: "正常文案" for key in local_vision._SCRIPT}
+        answer = {key: "正常文案" for key in shooting_plan.script_keys(3)}
         answer["match"] = "not_visible"
         with patch.object(local_vision.subprocess, "run") as run:
             run.return_value.stdout = json.dumps(answer).encode()
-            result = local_vision._generate(self.root, self.root, "brief", local_vision._SCRIPT)
+            result = local_vision._generate(self.root, self.root, "brief", shooting_plan.script_keys(3))
             self.assertEqual(result["match"], "not_visible")
 
     def test_two_pass_report_keeps_product_claims_out_of_observations(self):
         video = {"title": "coffee grinder", "evidence_bundle": {"visual_mode": "direct",
                  "video_input": {"duration_seconds": 12}, "target_product": "磨豆机", "product_info": "拆洗方便"}}
-        observations = {k: "机器旁有一个杯子" for k in local_vision._OBSERVATIONS}
-        script = {**{k: "近景手持杯子" for k in local_vision._SCRIPT}, "match": "visible"}
+        observations = {k: "机器旁有一个杯子" for k in shooting_plan.observation_keys(3)}
+        script = {**{k: "近景手持杯子" for k in shooting_plan.script_keys(3)}, "match": "visible"}
         def sample(reader, *args, **kwargs):
             reader.frame_times = [0, 4.151, 8.332]
             return ["a", "b", "c"]
@@ -180,3 +182,33 @@ class DiscoveryTests(TestCase):
         self.assertIn("[VIDEO:00:04.151-", text)
         self.assertIn("口播", _primary_script(text))
         self.assertEqual(video["evidence_bundle"]["video_input"]["frame_count"], 3)
+
+    def test_director_plan_preserves_timeline_and_separates_references(self):
+        for duration, count in [(1.8, 3), (12, 9), (15, 9), (28.4, 8), (62.4958, 9), (68.45, 9)]:
+            schedule = shooting_plan.shot_timing(duration, count)
+            self.assertEqual((schedule[0][0], schedule[-1][1]), (0, round(duration * 10) / 10))
+            self.assertTrue(all(b > a for a, b in schedule))
+            self.assertEqual([s[1] for s in schedule[:-1]], [s[0] for s in schedule[1:]])
+
+    def test_detailed_script_rejects_false_magnetic_and_duplicate_takes(self):
+        result = {key: "磁吸键帽自动弹出" for key in shooting_plan.script_keys(9)}
+        sample = [("键盘桌面特写", f"[VIDEO:00:0{i}.000-00:0{i}.080]") for i in range(9)]
+        for cue, ending in [("手指放在键盘上", "答案是空格"), ("身后有电竞椅", "答案是 A")]:
+            result["frame1"] = cue
+            text = shooting_plan.render_script("磁轴键盘", "", "", result, sample, 62.5, "仅参考拍法")
+            self.assertNotIn("磁吸", text)
+            self.assertIn(ending, text)
+            for label in ("#### 镜 ", "**原片参考**", "**机位与动作**", "**口播**", "**声音**",
+                          "**屏幕字幕**", "**剪辑要点**", "[VIDEO:"):
+                self.assertEqual(text.count(label), 9, label)
+            self.assertIn("15 秒精剪版", text)
+            self.assertEqual(len({s for s in text.splitlines() if s.startswith("- **机位与动作**")}), 9)
+
+    def test_short_source_carries_dialogue_across_shots(self):
+        result = {key: "轻按无线遥控按钮" for key in shooting_plan.script_keys(9)}
+        text = shooting_plan.render_script("照画灯", "有线供电，暖白光", "有线供电，暖白光", result,
+                                           [("墙上的画", "截图")] * 9, 12, "仅参考拍法")
+        self.assertNotIn("遥控", text)
+        self.assertIn("镜 04–06 连读", text)
+        self.assertIn("有线供电，暖白光", text)
+        self.assertNotIn("15 秒精剪版", text)
