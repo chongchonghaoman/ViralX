@@ -9,19 +9,19 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>ViralX · 把爆款拆到每一秒</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.6.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.6.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.6.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.6.0') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='showcase.css', v='1.6.0') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.6.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.6.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.6.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.6.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='showcase.css', v='1.6.1') }}">
   <script defer src="{{ url_for('static', filename='vendor/marked@15.0.12/marked.min.js') }}" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
-  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.6.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js', v='1.6.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.6.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.6.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='vendor/gsap/DrawSVGPlugin.min.js', v='1.6.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='showcase.js', v='1.6.0') }}"></script>
-  <script defer src="{{ url_for('static', filename='viralx.js', v='1.6.0') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.6.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js', v='1.6.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.6.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.6.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/DrawSVGPlugin.min.js', v='1.6.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='showcase.js', v='1.6.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='viralx.js', v='1.6.1') }}"></script>
 </head>
 <body>
   <a class="skip-link" href="#analysis-studio">跳到分析入口</a>
@@ -36,7 +36,7 @@
         <nav class="desktop-nav" aria-label="主导航">
           <a href="#evidence">分镜示例</a>
           <a href="#method">分析流程</a>
-          <a href="/studio.html">本地视频</a>
+          <a href="/studio.html">拉片工作台</a>
           <a href="#results-zone" id="results-nav" hidden>分析结果</a>
         </nav>
       </div>
@@ -150,7 +150,7 @@
       <div class="results-list" id="results" aria-busy="false"></div>
     </section>
 
-    <section class="example-stage" id="evidence" aria-labelledby="evidence-title" data-samples="{{ url_for('static', filename='assets/viralx-examples.json', v='1.6.0') }}">
+    <section class="example-stage" id="evidence" aria-labelledby="evidence-title" data-samples="{{ url_for('static', filename='assets/viralx-examples.json', v='1.6.1') }}">
       <div class="sample-copy">
         <div class="chapter-head">
           <div>
@@ -201,21 +201,21 @@
           <div class="reel-shift">
             <div class="reel-stack">
               <button type="button" class="reel" data-reel="coffee" data-slot="prev" data-title="咖啡磨豆机" aria-label="切换到咖啡磨豆机脚本示例">
-                <img src="{{ url_for('static', filename='assets/viralx-coffee.webp') }}" width="640" height="1138" alt="" decoding="async">
+                <video src="{{ url_for('static', filename='assets/tiktok-7277601569015713067.mp4') }}" poster="{{ url_for('static', filename='assets/tiktok-7277601569015713067.webp') }}" width="576" height="1024" muted playsinline preload="none" aria-hidden="true"></video>
                 <span class="reel-overlay">
                   <span class="reel-tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>脚本示例</span>
                   <span class="reel-caption"><span><strong>咖啡磨豆机</strong><small>29.9 秒 · 9 镜</small></span><span class="reel-open"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5 18 6m-11 0h11v11"/></svg></span></span>
                 </span>
               </button>
               <button type="button" class="reel" data-reel="keys" data-slot="active" data-title="磁轴键盘" aria-label="查看磁轴键盘脚本示例">
-                <img src="{{ url_for('static', filename='assets/viralx-keys.webp') }}" width="640" height="1138" alt="" fetchpriority="high">
+                <video src="{{ url_for('static', filename='assets/tiktok-7480833621142654250.mp4') }}" poster="{{ url_for('static', filename='assets/tiktok-7480833621142654250.webp') }}" width="576" height="1024" muted playsinline preload="none" aria-hidden="true"></video>
                 <span class="reel-overlay">
                   <span class="reel-tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>脚本示例</span>
                   <span class="reel-caption"><span><strong>磁轴键盘</strong><small>62.5 秒 · 9 镜</small></span><span class="reel-open"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5 18 6m-11 0h11v11"/></svg></span></span>
                 </span>
               </button>
               <button type="button" class="reel" data-reel="light" data-slot="next" data-title="照画灯" aria-label="切换到照画灯脚本示例">
-                <video src="{{ url_for('static', filename='assets/viralx-gallery.mp4') }}" poster="{{ url_for('static', filename='assets/viralx-gallery.webp') }}" width="576" height="1024" muted playsinline preload="none" aria-hidden="true"></video>
+                <video src="{{ url_for('static', filename='assets/tiktok-7472915751167446303.mp4') }}" poster="{{ url_for('static', filename='assets/tiktok-7472915751167446303.webp') }}" width="576" height="1024" muted playsinline preload="none" aria-hidden="true"></video>
                 <span class="reel-overlay">
                   <span class="reel-tag"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><path d="m10 8 6 4-6 4z" fill="currentColor"/></svg>脚本示例</span>
                   <span class="reel-caption"><span><strong>照画灯</strong><small>12 秒 · 9 镜</small></span><span class="reel-open"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 18.5 18 6m-11 0h11v11"/></svg></span></span>
@@ -229,7 +229,7 @@
           <span aria-live="polite" id="reel-link">磁轴键盘分镜示例</span>
           <button type="button" data-step="1" aria-label="下一个示例"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
         </div>
-        <small class="cover-note">封面为示意图，点击中间卡片查看完整脚本</small>
+        <small class="cover-note"><a id="reel-credit" href="/studio.html?clip=keys" class="text-link">查看 @exotichippo 的 TikTok 原片与分镜 ↗</a></small>
       </div>
     </section>
 

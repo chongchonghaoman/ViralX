@@ -219,7 +219,7 @@ class FrontendContractTests(unittest.TestCase):
     def test_edgeone_builder_rewrites_versioned_subscription_assets(self):
         home_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.home))
         settings_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.settings))
-        self.assertEqual(home_versions, {"1.6.0"})
+        self.assertEqual(home_versions, {"1.6.1"})
         self.assertEqual(settings_versions, home_versions)
         self.assertIn("const renderStaticUrls", self.build_js)
         self.assertIn('`/static/${filename}${version ? `?v=${version}` : ""}`', self.build_js)
@@ -231,7 +231,31 @@ class FrontendContractTests(unittest.TestCase):
         self.assertNotIn('join(projectRoot, "viralx"', self.build_js)
         self.assertNotIn('"cloud-functions"', self.build_js)
         self.assertIn('"/studio.html"', self.home)
-        self.assertIn('"assets/viralx-gallery.mp4"', self.build_js)
+        self.assertIn('"/studio.html?clip=keys"', self.home)
+
+    def test_studio_matches_the_tiktok_post_and_homepage_timeline(self):
+        studio = (ROOT / "static/studio.html").read_text(encoding="utf-8")
+        js = (ROOT / "static/studio.js").read_text(encoding="utf-8")
+        scripts = json.loads((ROOT / "static/assets/viralx-examples.json").read_text(encoding="utf-8"))
+        for key, script in scripts.items():
+            with self.subTest(key=key):
+                post = re.search(r"https://www\.tiktok\.com/@([\w.]+)/video/(\d{19})", script)
+                self.assertIsNotNone(post)
+                creator, video_id = post.groups()
+                self.assertIn(f'id: "{video_id}", author: "{creator}"', self.showcase)
+                self.assertIn(f'<option value="{key}">', studio)
+                self.assertIn(video_id, self.build_js)
+                for suffix in (".mp4", ".webp", "-shots.webp"):
+                    asset = "tiktok-" + video_id + suffix
+                    self.assertTrue((ROOT / "static/assets" / asset).is_file())
+                    if suffix != "-shots.webp":
+                        self.assertIn(asset, self.home)
+        self.assertIn("parseScript(scripts[key])", js)
+        self.assertIn("assets/viralx-examples.json", studio)
+        self.assertNotIn("viralx-gallery", self.build_js + self.home + studio + js)
+        self.assertNotIn("原创 3D", studio + js)
+        self.assertIn('max="12"', studio)
+        self.assertIn('–12 秒 · ', scripts["light"])
 
     def test_example_preview_and_full_script_use_the_same_nine_shots(self):
         scripts = json.loads((ROOT / "static/assets/viralx-examples.json").read_text(encoding="utf-8"))
@@ -408,13 +432,14 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("新标签页不会共享 Key", self.home_js)
 
     def test_showcase_assets_are_built(self):
-        for name in ("viralx-keys.webp", "viralx-coffee.webp", "viralx-gallery.webp"):
+        for name in ("tiktok-7480833621142654250.webp", "tiktok-7277601569015713067.webp", "tiktok-7472915751167446303.webp"):
             with self.subTest(name=name):
                 asset = ROOT / "static" / "assets" / name
                 self.assertTrue(asset.is_file())
                 self.assertLess(asset.stat().st_size, 250_000)
                 self.assertIn(name, self.home)
-                self.assertIn(name, self.build_js)
+                self.assertIn(name.removeprefix("tiktok-").removesuffix(".webp"), self.build_js)
+        self.assertIn('"-shots.webp"', self.build_js)
         self.assertIn('"viralx-examples.json"', self.build_js)
         self.assertIn('"showcase.js"', self.build_js)
         self.assertIn('join(publicStatic, "vendor")', self.build_js)

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#efefed">
 <title>拉片工作台 · ViralX</title>
-<link rel="stylesheet" href="/static/studio.css?v=1.2.1">
+<link rel="stylesheet" href="/static/studio.css?v=1.3.0">
 </head>
 <body>
 <svg aria-hidden="true" style="display:none" xmlns="http://www.w3.org/2000/svg">
@@ -23,17 +23,27 @@
 <header><nav>
   <a href="/" class="brand" aria-label="ViralX 首页"><i></i>ViralX</a>
   <span class="sep"></span><span class="navtitle">拉片工作台</span>
-  <span class="privacy"><svg><use href="#lock"/></svg>视频仅在本机处理</span>
+  <span class="privacy"><svg><use href="#lock"/></svg>导入的视频仅在本机处理</span>
   <a href="/" class="back">返回首页 <span>↗</span></a>
 </nav></header>
 <main>
   <div class="heading">
     <div class="intro">
-      <h1 id="title">一盏灯，改变一面墙</h1>
-      <div class="meta"><span id="source">原创 3D 样片</span><span id="details">9:16　·　6.00 秒</span></div>
+      <h1 id="title">照画灯的日与夜</h1>
+      <div class="meta">
+        <span id="source">TikTok 原片</span><span id="details">9:16　·　12.00 秒</span>
+        <a id="original" href="https://www.tiktok.com/@apieceofmyglamhome/video/7472915751167446303" target="_blank" rel="noopener noreferrer" aria-label="在 TikTok 查看 @apieceofmyglamhome 的原帖">@apieceofmyglamhome ↗</a>
+      </div>
     </div>
     <div class="actions">
-      <button id="reset" class="bare" hidden><svg><use href="#return"/></svg>还原样片</button>
+      <label class="pick-ref">切换原片 <span aria-hidden="true">⌄</span>
+        <select id="reference" aria-label="切换 TikTok 原片">
+          <option value="light">照画灯</option>
+          <option value="keys">磁轴键盘</option>
+          <option value="coffee">咖啡磨豆机</option>
+        </select>
+      </label>
+      <button id="reset" class="bare" hidden><svg><use href="#return"/></svg>还原原片分镜</button>
       <button id="import" class="dark"><svg><use href="#plus"/></svg>导入视频</button>
       <input id="upload" type="file" accept="video/*,.mp4,.mov,.webm" hidden>
     </div>
@@ -42,37 +52,37 @@
   <section class="desk">
     <div class="player">
       <div class="screen">
-        <video id="video" playsinline muted preload="auto" poster="/static/assets/viralx-gallery.webp" src="/static/assets/viralx-gallery.mp4"></video>
+        <video id="video" playsinline muted preload="none" poster="/static/assets/tiktok-7472915751167446303.webp" src="/static/assets/tiktok-7472915751167446303.mp4"></video>
         <button id="toggle" class="toggle" aria-label="播放原片"><svg><use href="#play"/></svg></button>
-        <div class="shotmark" id="shotmark">01 / 04</div>
+        <div class="shotmark" id="shotmark">01 / 09</div>
       </div>
       <div class="transport">
-        <div id="track"><div id="marks"></div><input id="scrub" type="range" aria-label="原片时间轴" min="0" max="6" step="0.001" value="0"></div>
+        <div id="track"><div id="marks"></div><input id="scrub" type="range" aria-label="原片时间轴" min="0" max="12" step="0.001" value="0"></div>
         <div class="controls">
           <button class="icon" id="playback" aria-label="播放"><svg><use href="#play"/></svg></button>
-          <span id="time">00:00.000</span><span class="slash">/</span><span id="duration">00:06.000</span>
+          <span id="time">00:00.000</span><span class="slash">/</span><span id="duration">00:12.000</span>
           <button class="icon" id="rate" aria-label="切换速度">1×</button>
-          <button class="icon" id="mute" aria-label="打开声音" hidden><svg><use href="#silent"/></svg></button>
+          <button class="icon" id="mute" aria-label="打开声音"><svg><use href="#silent"/></svg></button>
           <button class="icon" id="expand" aria-label="全屏"><svg><use href="#full"/></svg></button>
         </div>
       </div>
     </div>
     <div class="editor">
       <div class="tabs">
-        <button class="tab" id="analysisTab" aria-pressed="true">镜头拆解 <span id="count">04</span></button>
+        <button class="tab" id="analysisTab" aria-pressed="true">镜头拆解 <span id="count">09</span></button>
         <button class="tab" id="scriptTab" aria-pressed="false">复刻脚本</button>
         <button class="bare" id="detect" title="在浏览器中重新计算画面差异"><svg><use href="#return"/></svg>自动拆镜</button>
         <button class="bare" id="split" hidden><svg><use href="#plus"/></svg>在此分段</button>
       </div>
       <div id="analysis">
         <div class="summary">
-          <h2 id="insight">第 <em>3.167</em> 秒，画面由暗转亮</h2>
-          <p id="reason">先交代房间，再靠近灯体。亮灯后退回相近的构图，让观众自己比较墙面的变化。</p>
+          <h2 id="insight">同一面墙，白天和夜里各拍一次</h2>
+          <p id="reason">手持展示后把灯装上画框。第 5.2 秒，遥控器入画。最后切到夜景，画上只留两束光。</p>
         </div>
         <div id="shots" aria-label="点击镜头定位原片"></div>
         <button class="bare" id="merge" hidden>与上一段合并</button>
         <div class="bottom">
-          <p id="note">样片已逐镜核对，点选镜头可定位原片。</p>
+          <p id="note">按动作分成 9 组，点击分镜回看原片。</p>
           <button id="next" class="accent">改成我的产品 <svg><use href="#arrow"/></svg></button>
         </div>
       </div>
@@ -102,8 +112,9 @@
       </div>
     </div>
   </section>
-  <footer><span>ViralX <b>·</b> <span id="foot">镜头时间按原片帧率标注</span></span><span>本地导入支持浏览器可解码的短视频，限 3 分钟、200 MB</span></footer>
+  <footer><span>ViralX <b>·</b> <span id="foot">分镜按播放时间标注，叠化处按动作分组</span></span><span>本地导入支持浏览器可解码的短视频，限 3 分钟、200 MB</span></footer>
 </main>
-<script src="/static/studio.js?v=1.2.1"></script>
+<script src="/static/showcase.js?v=1.6.1"></script>
+<script src="/static/studio.js?v=1.3.0" data-samples="/static/assets/viralx-examples.json?v=1.6.1"></script>
 </body>
 </html>

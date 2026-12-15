@@ -1,6 +1,26 @@
 (() => {
   "use strict";
 
+  const references = {
+    light: {
+      id: "7472915751167446303", author: "apieceofmyglamhome", title: "照画灯的日与夜",
+      insight: "同一面墙，白天和夜里各拍一次",
+      reason: "手持展示后把灯装上画框。第 5.2 秒，遥控器入画。最后切到夜景，画上只留两束光。",
+    },
+    keys: {
+      id: "7480833621142654250", author: "exotichippo", title: "磁轴键盘改装实录",
+      insight: "先看换了什么，再听两把键盘的差别",
+      reason: "黑色键盘开场，拆开后近拍轴体和外壳。约第 33 秒起，黑白两把键盘交替出现。打开声音，听敲击声的变化。",
+      product: ["磁轴键盘", "外观细节，打字实录", ""],
+    },
+    coffee: {
+      id: "7277601569015713067", author: "tannercolson", title: "从磨豆到一杯浓缩",
+      insight: "从手里的刀盘，一直拍到咖啡落杯",
+      reason: "先用近景交代刀盘和机身，再跟着咖啡豆走。粉杯接住咖啡粉，手柄接着入镜，最后给萃取留出完整的几秒。",
+      product: ["家用咖啡磨豆机", "刀盘细节，研磨过程", ""],
+    },
+  };
+
   // Read the same timecodes, actions and voice lines that the user downloads.
   function parseScript(markdown) {
     const [mainScript] = markdown.split(/^###\s+可选优化\s*$/m, 1);
@@ -29,7 +49,6 @@
     const rail = chapter.querySelector(".cut-track path");
     const control = document.getElementById("play-cuts");
     const clock = chapter.querySelector(".cut-clock");
-    const clip = deck.querySelector("video");
     const status = document.getElementById("sample-status");
     const { gsap, ScrollTrigger, DrawSVGPlugin } = window;
     const samples = new Map();
@@ -43,7 +62,9 @@
     let currentCut = 0;
     let playback;
     let railTween;
+    let videoFrame;
     const selected = () => samples.get(reels[active].dataset.reel);
+    const currentVideo = () => reels[active].querySelector("video");
     const refresh = () => ScrollTrigger?.refresh();
 
     function drawRail(progress = currentCut / cuts.childElementCount) {
@@ -59,8 +80,32 @@
       control.setAttribute("aria-pressed", String(playing));
       control.querySelector("span").textContent = playing ? "暂停分镜" : "播放分镜";
       chapter.querySelector(".cut-view").setAttribute("aria-live", playing ? "off" : "polite");
-      if (!playing) playback?.pause();
+      cancelAnimationFrame(videoFrame);
+      if (!playing) {
+        playback?.pause();
+        currentVideo().pause();
+      }
     }
+
+    // Drive the transcript from the media clock, including buffering and seeks.
+    function playCuts() {
+      railTween?.kill();
+      setPlaying(true);
+      const clip = currentVideo();
+      function tick() {
+        if (clip.paused || clip !== currentVideo()) return;
+        playback?.time(clip.currentTime, false);
+        videoFrame = requestAnimationFrame(tick);
+      }
+      clip.play().then(tick).catch(error => {
+        if (clip === currentVideo() && error.name !== "AbortError") setPlaying(false);
+      });
+    }
+    for (const clip of deck.querySelectorAll("video")) clip.addEventListener("ended", () => {
+      if (clip !== currentVideo()) return;
+      playback?.progress(1, false);
+      setPlaying(false);
+    });
 
     function displayClock(seconds) {
       const total = selected().shots.at(-1).end;
@@ -119,6 +164,10 @@
       if (!fromPlayback) {
         setPlaying(false);
         playback?.seek(script.shots[index].start);
+        // Times in the Markdown round to milliseconds. Seek just inside the frame.
+        const clip = currentVideo();
+        if (index && !clip.readyState) clip.preload = "auto";
+        if (index || clip.readyState || clip.currentTime) clip.currentTime = index ? script.shots[index].start + 0.0005 : 0;
         displayClock(script.shots[index].start);
       }
       if (!fromPlayback || !motion || !DrawSVGPlugin) drawRail();
@@ -150,6 +199,7 @@
     function selectReel(index) {
       const next = (index + reels.length) % reels.length;
       if (active === next) return;
+      setPlaying(false);
       active = next;
       reels.forEach((reel, i) => {
         const slot = ["active", "next", "prev"][(i + reels.length - active) % reels.length];
@@ -162,17 +212,17 @@
       const { reel, title } = reels[active].dataset;
       picker.forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.sample === reel)));
       document.getElementById("reel-link").textContent = `${title}分镜示例`;
+      const credit = document.getElementById("reel-credit");
+      credit.href = "/studio.html?clip=" + reel;
+      credit.textContent = "查看 @" + references[reel].author + " 的 TikTok 原片与分镜 ↗";
       renderPreview();
-      clip.pause();
-      if (motion && reel === "light" && root.getBoundingClientRect().bottom > 0 && root.getBoundingClientRect().top < innerHeight) {
-        clip.currentTime = 0;
-        clip.play().catch(() => {}); // A blocked play request leaves the poster visible.
+      if (motion && selected() && root.getBoundingClientRect().bottom > 0 && root.getBoundingClientRect().top < innerHeight) {
+        playCuts();
       }
     }
 
     function viewScript() {
       setPlaying(false);
-      clip.pause();
       if (selected()) openScript(selected().markdown);
       else chapter.scrollIntoView({ block: "start" });
     }
@@ -207,17 +257,12 @@
     }, { passive: false });
     document.getElementById("open-example").addEventListener("click", viewScript);
     control.addEventListener("click", () => {
-      if (!playback.paused()) return setPlaying(false);
+      if (control.getAttribute("aria-pressed") === "true") return setPlaying(false);
       if (playback.progress() === 1) chooseCut(0, false);
-      setPlaying(true);
-      railTween?.kill();
-      playback.play();
+      playCuts();
     });
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        clip.pause();
-        setPlaying(false);
-      }
+      if (document.hidden) setPlaying(false);
     });
     if (window.IntersectionObserver) {
       const observer = new IntersectionObserver(([entry]) => {
@@ -309,7 +354,7 @@
       }
       return () => {
         motion = false;
-        clip.pause();
+        setPlaying(false);
         drawRoute?.kill();
         route.removeAttribute("style");
         deck.classList.remove("is-animated");
@@ -358,5 +403,5 @@
     }
   }
 
-  window.ViralXShowcase = { mount };
+  window.ViralXShowcase = { mount, parseScript, references };
 })();

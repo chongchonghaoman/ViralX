@@ -2,19 +2,56 @@
   "use strict";
   const $ = id => document.getElementById(id);
   const video = $("video"), scrub = $("scrub");
-  const sampleURL = video.getAttribute("src");
-  const samplePoster = video.getAttribute("poster");
-  const known = [
-    [0, "留住原貌", "全景缓推，灯还没亮。让画框、边柜和墙面一起入镜。"],
-    [36 / 24, "拉近看细节", "切到右侧近景，灯杆与支架占据画面上方，交代产品位置。"],
-    [76 / 24, "点亮画面", "转到左侧，灯带亮起，画框上缘出现暖色光斑。"],
-    [108 / 24, "回到全景", "镜头缓慢拉远，保留亮灯后的整面墙，呼应开头。"],
+  const {parseScript, references} = window.ViralXShowcase;
+  const scriptsURL = document.currentScript.dataset.samples;
+  const requested = new URLSearchParams(location.search).get("clip");
+  let referenceKey = Object.hasOwn(references, requested) ? requested : "light";
+  let scripts;
+  // These swaps change the target product only. All observations and timings
+  // come from the same nine groups that drive the homepage and its export.
+  const portable = [
+    ["一手托灯，一手贴近磁吸充电触点，合上的瞬间停半拍。", "磁吸充电"],
+    ["双手各举一盏亮灯，手腕同时向下转，交代灯面与底座的相对位置。", "灯体可取下"],
+    ["沿墙斜拍，从远到近连续两次把灯装回底座，第二次把手移开，露出连接处。", "对准底座"],
+    ["贴着画框侧拍，手取下灯体再对准底座，拍清分离与靠近的过程。", "单手取下"],
+    ["固定沙发正面机位，拍下手操作灯体开关和光斑出现的先后顺序。", "亮灯"],
+    ["退到能看到整张沙发的位置，移走手，让两幅画和灯体保持在画面中心。", "客厅日景"],
+    ["改到餐桌旁拍另一组挂画，保持相同安装高度，让观众认出同款灯。", "餐桌旁"],
+    ["在同一组画前降低环境光，从侧边推近，拍清灯下的亮区和画框边缘。", "夜里的光"],
+    ["回到客厅夜景，沙发和两幅画同时入镜。结尾定住，让视线落在两处光斑上。", "便携照画灯 · 磁吸充电"],
   ];
+  const customBlocking = [
+    "手持产品靠近镜头，用另一只手指明关键部位，背景留出使用场景。",
+    "保持主体在画面中央，转动产品或绕拍半圈，让正面和侧面依次入镜。",
+    "从侧面拍产品就位，再切近景拍第二次操作，保持手的运动方向一致。",
+    "沿产品边缘切入特写，把手指与接触位置一起拍清。",
+    "用手部操作带出使用前后的变化，让操作位置和结果同时入镜。",
+    "手离开画面，拉回环境全景，展示使用结果和周围物件的比例。",
+    "换一个真实使用位置，沿用上一镜的主体大小，带入新的环境参照。",
+    "沿用相近的构图，换到第二种使用条件，靠近拍出结果的差别。",
+    "回到首次展示效果的机位，稳定展示产品与环境的全貌，收在最终效果。",
+  ];
+  async function readReference(key) {
+    if (!scripts) {
+      const response = await fetch(scriptsURL);
+      if (!response.ok) throw new Error("分镜加载失败，请刷新页面重试。");
+      scripts = await response.json();
+    }
+    const {shots} = parseScript(scripts[key]);
+    if (!shots.length) throw new Error("未找到原片分镜，请刷新页面重试。");
+    // Recover the exact frame boundary from the millisecond label.
+    const fps = key === "keys" ? 29.97 : 30;
+    return shots.map(({start, end, title, fields}) => ({
+      start: Math.round(start * fps) / fps, end, label:title,
+      detail:fields["原片参考"].replace(/\s*\[VIDEO:[^\]]+\]/g, ""),
+      action:fields["机位与动作"], caption:fields["屏幕字幕"], edit:fields["剪辑要点"], voice:fields["口播"],
+    }));
+  }
   const presets = [
     ["黄铜照画灯", "有线供电，暖白光", "充电，无线"],
     ["便携照画灯", "磁吸充电，可取下", "有线，插座"],
   ];
-  let shots = [], active = -1, total = 6, importedURL = "", manual = true;
+  let shots = [], active = -1, total = Number(scrub.max), importedURL = "", manual = true;
   let busy = false, selectedPreset = 0, lastFrame = 0;
 
   const two = value => String(value).padStart(2, "0");
@@ -127,20 +164,20 @@
     return {rows, n, motion: !cuts.length && rows.length > 1};
   }
 
-  async function openClip({file, auto = false, reset = false} = {}) {
+  async function openClip({file, auto = false, reset = false, key = referenceKey} = {}) {
     if (busy) return;
     if (file && file.size > 200 * 1024 * 1024) return notice("视频超过 200 MB，请先截取一段。");
     busy = true;
-    for (const id of ["detect","import","reset","next","scriptTab"]) $(id).disabled = true;
+    for (const id of ["reference","detect","import","reset","next","scriptTab"]) $(id).disabled = true;
     video.pause();
     const reader = document.createElement("video");
     reader.muted = reader.playsInline = true;
     reader.preload = "auto";
-    const url = file ? URL.createObjectURL(file) : reset ? sampleURL : importedURL || sampleURL;
+    const ref = references[key];
+    const base = "/static/assets/tiktok-" + ref.id;
+    const url = file ? URL.createObjectURL(file) : reset ? base + ".mp4" : importedURL || base + ".mp4";
     try {
-      // The verified sample has an authored timeline and a tiny contact
-      // sheet. Its controls do not need to wait for a second video download.
-      let rows = known.map(([start,label,detail]) => ({start,label,detail})), n, motion;
+      let rows, n, motion;
       if (auto) {
         notice("正在读取视频，文件留在你的设备上。");
         await waitFor(reader, "loadeddata", () => { reader.src = url; reader.load(); });
@@ -152,31 +189,41 @@
           const delta = (rows[i+1]?.start ?? reader.duration) - rows[i].start;
           rows[i].thumb = await capture(rows[i].start + Math.min(.12, delta / 3), true);
         }
+      } else {
+        rows = await readReference(key);
       }
       if (file || reset) {
         const old = importedURL;
+        referenceKey = key;
         importedURL = file ? url : "";
-        video.poster = file ? rows[0].thumb : samplePoster;
+        video.poster = file ? rows[0].thumb : base + ".webp";
+        video.preload = "auto";
         video.src = url;
         video.load();
         if (old) URL.revokeObjectURL(old);
-        $("title").textContent = file ? file.name.replace(/\.[^.]+$/, "") || "本地视频" : "一盏灯，改变一面墙";
-        $("mute").hidden = !file;
+        $("title").textContent = file ? file.name.replace(/\.[^.]+$/, "") || "本地视频" : ref.title;
+        $("original").href = "https://www.tiktok.com/@" + ref.author + "/video/" + ref.id;
+        $("original").textContent = "@" + ref.author + " ↗";
+        $("original").setAttribute("aria-label","在 TikTok 查看 @" + ref.author + " 的原帖");
+        $("rate").textContent = "1×";
         video.muted = true;
         soundIcon();
-        setPreset(file ? -1 : 0);
+        $("presets").hidden = Boolean(file) || key !== "light";
+        setPreset(file ? -1 : ref.product ? 2 : 0);
       } else if (auto) video.currentTime = 0;
       manual = !auto;
       shots = rows;
-      total = auto ? reader.duration : 6;
+      total = auto ? reader.duration : rows.at(-1).end;
       scrub.max = total;
       $("duration").textContent = time(total);
-      $("source").textContent = importedURL ? "本地视频" : "原创 3D 样片";
+      $("source").textContent = importedURL ? "本地视频" : "TikTok 原片";
+      $("original").hidden = Boolean(importedURL);
       $("details").textContent = (importedURL ? reader.videoWidth + " × " + reader.videoHeight : "9:16") + "　·　" + total.toFixed(2) + " 秒";
+      $("reset").lastChild.textContent = importedURL ? "返回 TikTok 原片" : "还原原片分镜";
       $("reset").hidden = !auto;
       $("detect").hidden = auto;
       $("count").textContent = two(rows.length);
-      $("foot").textContent = auto ? "按画面差异估算，切点需人工核对" : "镜头时间按原片帧率标注";
+      $("foot").textContent = auto ? "按画面差异估算，切点需人工核对" : "分镜按动作分组，时间码对应原片位置";
       if (auto) {
         $("insight").textContent = rows.length > 1 ? "检测到 " + (rows.length - 1) + " 处明显画面变化" : "未检测到明显切点，保留为一个长镜头";
         $("reason").textContent = "本机抽取 " + n + " 帧比较颜色变化。以下是候选分段，快速运动或亮度变化也可能触发切点。";
@@ -186,13 +233,14 @@
         }
         $("note").textContent = "仅测画面变化，未识别物体或声音。";
       } else {
-        $("insight").innerHTML = "第 <em>3.167</em> 秒，画面由暗转亮";
-        $("reason").textContent = "先交代房间，再靠近灯体。亮灯后退回相近的构图，让观众自己比较墙面的变化。";
-        $("note").textContent = "样片已逐镜核对，点选镜头可定位原片。";
+        $("insight").textContent = ref.insight;
+        $("reason").textContent = ref.reason;
+        $("note").textContent = "按动作分成 " + rows.length + " 组，点击分镜回看原片。";
       }
       showTab(false);
       invalidate();
       render();
+      $("shots").scrollTop = 0;
       notice();
     } catch (error) {
       if (file && importedURL !== url) URL.revokeObjectURL(url);
@@ -201,7 +249,8 @@
       reader.removeAttribute("src");
       reader.load();
       busy = false;
-      for (const id of ["detect","import","reset","next","scriptTab"]) $(id).disabled = false;
+      $("reference").value = referenceKey;
+      for (const id of ["reference","detect","import","reset","next","scriptTab"]) $(id).disabled = false;
     }
   }
   function render() {
@@ -221,8 +270,9 @@
         image.src = shot.thumb;
         image.alt = "";
       } else {
-        image.style.backgroundImage = "url('/static/assets/viralx-frames.webp')";
-        image.style.backgroundPosition = (i * 100 / 3) + "% 50%";
+        image.style.backgroundImage = "url('/static/assets/tiktok-" + references[referenceKey].id + "-shots.webp')";
+        image.style.backgroundSize = (shots.length * 100) + "% auto";
+        image.style.backgroundPosition = (i * 100 / Math.max(1, shots.length - 1)) + "% 50%";
       }
       const icon = $("playback").firstElementChild.cloneNode(true);
       icon.querySelector("use").setAttribute("href", "#play");
@@ -232,6 +282,15 @@
         // Enter the frame rather than landing just before a rounded PTS.
         video.currentTime = Math.min(total, shot.start + (manual ? 0.00001 : 0));
         sync();
+        const player = document.querySelector(".player");
+        if (innerWidth <= 900) {
+          const list = $("shots");
+          const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+          if (player.getBoundingClientRect().top < 0 || row.getBoundingClientRect().bottom > innerHeight) {
+            player.scrollIntoView({block:"start", behavior:"smooth"});
+          }
+          list.scrollBy({top:offset - (list.clientHeight - row.offsetHeight) / 2, behavior:"smooth"});
+        }
       });
       $("shots").append(row);
     });
@@ -253,8 +312,12 @@
       $("shotmark").textContent = two(index+1) + " / " + two(shots.length);
       [...$("shots").children].forEach((item,i) => item.setAttribute("aria-current", String(i === index)));
       const list = $("shots"), current = list.children[index];
-      if (!video.paused && list.scrollHeight > list.clientHeight)
-        list.scrollTop += current.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 3;
+      if (!video.paused && list.scrollHeight > list.clientHeight) {
+        const offset = current.getBoundingClientRect().top - list.getBoundingClientRect().top;
+        if (offset < 0 || offset + current.offsetHeight > list.clientHeight) {
+          list.scrollBy({top:offset - list.clientHeight / 3, behavior:"smooth"});
+        }
+      }
     }
   }
   function playState() {
@@ -276,8 +339,14 @@
   }
   function toggle() {
     if (!video.paused) video.pause();
-    else video.play().catch(() => notice("无法播放此视频，请试用 H.264 编码的 MP4。"));
+    else video.play().catch(error => {
+      if (error.name !== "AbortError") showMediaError();
+    });
   }
+  function showMediaError() {
+    notice(importedURL ? "无法播放此视频，请试用 H.264 编码的 MP4。" : "原片暂时无法播放。点击上方作者名可以查看 TikTok 原帖。");
+  }
+  video.onerror = showMediaError;
   $("toggle").onclick = $("playback").onclick = toggle;
   video.onplay = video.onpause = video.onended = playState;
   video.onseeked = video.ontimeupdate = sync;
@@ -300,6 +369,12 @@
     const file = $("upload").files[0];
     if (file) openClip({file, auto:true});
     $("upload").value = "";
+  };
+  $("reference").onchange = async () => {
+    await openClip({reset:true, key:$("reference").value});
+    const url = new URL(location.href);
+    url.searchParams.set("clip", referenceKey);
+    history.replaceState(null, "", url);
   };
   $("reset").onclick = () => openClip({reset:true});
   $("detect").onclick = () => openClip({auto:true});
@@ -343,7 +418,7 @@
   $("scriptTab").onclick = $("next").onclick = () => {
     showTab(true);
     if (selectedPreset >= 0 && $("result").hidden) generate();
-    if (innerWidth <= 900) document.querySelector(".tabs").scrollIntoView({block:"start"});
+    if (innerWidth <= 900) document.querySelector(".tabs").scrollIntoView({block:"start", behavior:"smooth"});
   };
   function feedback(text, error = false) {
     $("feedback").textContent = text;
@@ -361,7 +436,7 @@
   }
   function setPreset(i) {
     selectPreset(i);
-    [$("product").value, $("fact").value, $("exclude").value] = presets[i] || ["","",""];
+    [$("product").value, $("fact").value, $("exclude").value] = i === 2 ? references[referenceKey].product : presets[i] || ["","",""];
     invalidate();
   }
   document.querySelectorAll("[data-preset]").forEach(button => {
@@ -393,17 +468,21 @@
       "换侧面机位，实际演示「" + last + "」，让变化发生在镜头内。",
       "拉回首镜机位，锁定曝光和构图，留出一秒展示使用后的效果。",
     ];
-    if (selectedPreset === 0) {
-      instructions[1] = "右侧近拍灯杆和供电线，沿着线移到灯体，让接线方式看得清。";
-      instructions[2] = "从左侧拍亮灯瞬间，锁定白平衡，让暖白光落在画框上。";
-    }
-    if (selectedPreset === 1) {
-      instructions[1] = "右侧近拍，手取下灯体，拍清磁吸充电触点如何对齐。";
-      instructions[2] = "切左侧，拍灯体装回后亮灯的瞬间，保持相同曝光。";
-    }
-    const plan = ["# " + name + " · " + total.toFixed(2) + " 秒拍摄脚本", "产品资料由你提供　" + fact,
-      manual ? "节奏参考原创照画灯样片。以下动作为拍摄建议。" : "分段来自本地画面差异检测。以下动作为拍摄建议，切点待核对。"];
+    const plan = ["# " + name + " · " + total.toFixed(2) + " 秒拍摄脚本", "目标产品　" + fact];
+    if (!importedURL) plan.push("TikTok 原片　" + $("original").href);
+    plan.push(manual ? "沿用原片 9 组动作的顺序和时长。拍摄动作与字幕按目标产品改写，功能以自己的实物为准。"
+      : "分段来自本地画面差异检测。以下动作为拍摄建议，切点待核对。");
     shots.forEach((shot,i) => {
+      if (manual) {
+        const preset = selectedPreset >= 0;
+        const [action, caption] = selectedPreset === 1 ? portable[i] : preset ?
+          [shot.action, shot.caption] : [customBlocking[i], i === 0 || i === shots.length - 1 ? name : features[(i-1) % features.length]];
+        const edit = preset ? "\n剪辑　" + shot.edit : "";
+        const voice = selectedPreset === 2 && shot.voice ? "\n口播　" + shot.voice : "";
+        plan.push("## " + two(i+1) + "　" + range(i) + "\n原片　" + shot.detail +
+          "\n实拍　" + action + voice + "\n字幕　" + caption + edit);
+        return;
+      }
       const phase = shots.length === 1 ? 0 : Math.round(3*i/(shots.length-1));
       let action = instructions[phase];
       if (shots.length === 1) action = "固定机位，先留出环境，再在同一镜头演示「" + fact + "」，最后停在产品全貌。";
@@ -445,5 +524,6 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
     feedback("脚本已导出为 Markdown。");
   };
-  openClip();
+  openClip({reset:true});
+  if (video.error) showMediaError();
 })();

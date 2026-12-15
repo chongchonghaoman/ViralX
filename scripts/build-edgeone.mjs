@@ -76,16 +76,20 @@ await cp(
   join(publicStatic, "assets", "viralx-title-shuei-stacked.webp"),
 );
 await cp(join(projectRoot, "static", "vendor"), join(publicStatic, "vendor"), { recursive: true });
-for (const file of ["viralx-keys.webp", "viralx-coffee.webp", "viralx-examples.json"]) {
-  await cp(join(projectRoot, "static", "assets", file), join(publicStatic, "assets", file));
-}
+await cp(join(projectRoot, "static", "assets", "viralx-examples.json"), join(publicStatic, "assets", "viralx-examples.json"));
 await cp(join(projectRoot, "static", "showcase.js"), join(publicStatic, "showcase.js"));
 await cp(join(projectRoot, "static", "showcase.css"), join(publicStatic, "showcase.css"));
 await cp(join(projectRoot, "static", "viralx.js"), join(publicStatic, "viralx.js"));
 
 await cp(join(projectRoot, "static", "studio.html"), join(publicDir, "studio.html"));
-for (const file of ["studio.js", "studio.css", "assets/viralx-gallery.mp4", "assets/viralx-gallery.webp", "assets/viralx-frames.webp"]) {
+for (const file of ["studio.js", "studio.css"]) {
   await cp(join(projectRoot, "static", file), join(publicStatic, file));
+}
+for (const id of ["7472915751167446303", "7480833621142654250", "7277601569015713067"]) {
+  for (const suffix of [".mp4", ".webp", "-shots.webp"]) {
+    const file = "tiktok-" + id + suffix;
+    await cp(join(projectRoot, "static", "assets", file), join(publicStatic, "assets", file));
+  }
 }
 await mkdir(publicFunctions, {recursive:true});
 const relay = await readFile(join(projectRoot, "edge-functions", "api", "[[default]].js"), "utf8");
