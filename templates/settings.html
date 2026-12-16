@@ -8,15 +8,15 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>ViralX · 设置</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.6.1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.6.1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.6.1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.6.1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.6.1') }}">
-  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.6.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.6.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.6.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='settings.js', v='1.6.1') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.7.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.7.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.7.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.7.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='settings.css', v='1.7.1') }}">
+  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.7.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.7.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.7.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='settings.js', v='1.7.1') }}"></script>
 </head>
 <body class="settings-page">
   <a class="skip-link" href="#settings-form">跳到设置表单</a>
@@ -57,7 +57,7 @@
             <span>按视频来源配置</span>
             <div>
               <h2>选择分析方式</h2>
-              <p>从<a href="/#analysis-studio">产品关键词</a>开始，自动找 TikTok 参考视频。也可以<a href="/studio.html">导入本地视频</a>。</p>
+              <p>从<a href="/#analysis-studio">产品关键词</a>开始，默认搜索抖音，也可切换 TikTok。也可以<a href="/studio.html">导入本地视频</a>。</p>
             </div>
           </div>
 
@@ -98,8 +98,8 @@
             <div class="quick-search-card__head">
               <span>按需配置</span>
               <div>
-                <h3>TikTok 多源发现</h3>
-                <p>一把 Key 串联已订阅的搜索源；空结果、配额或服务故障时自动换源，并跨源去重补足候选。</p>
+                <h3>抖音 / TikTok 多源发现</h3>
+                <p>抖音用原关键词检索公开原帖。TikTok 可用公开索引，也可用已订阅的 RapidAPI 服务，搜索失败时自动换源。</p>
               </div>
             </div>
             <div class="settings-grid">
@@ -111,7 +111,7 @@
               <div class="settings-field">
                 <label for="min_likes">爆款最低点赞数</label>
                 <input type="number" id="min_likes" name="min_likes" min="0" step="100" placeholder="5000">
-                <small class="field-note">用于筛选关键词搜索结果，默认 5000。</small>
+                <small class="field-note">默认抖音不限赞数，TikTok 为 5000 赞。保存后按填写的门槛筛选两个平台，填 0 表示不限。</small>
               </div>
             </div>
           </div>
@@ -153,7 +153,7 @@
             <summary>查看 ViralX 如何工作</summary>
             <div class="pipeline-contract" aria-label="ViralX 固定分析流程">
               <div><span>01</span><strong>多源无感搜索</strong><small>自动切换、合并与去重</small></div>
-              <div><span>02</span><strong>TK Note</strong><small>下载原片与平台证据</small></div>
+              <div><span>02</span><strong>获取原片</strong><small>核对原帖和视频</small></div>
               <div><span>03</span><strong>视觉模型读原片</strong><small>完整视频与真实时间段</small></div>
               <div><span>04</span><strong>证据校验</strong><small>产品锁定、来源与矛盾拦截</small></div>
               <div><span>05</span><strong>证据终审</strong><small>最终分析与复刻脚本</small></div>
@@ -190,7 +190,7 @@
               <div class="fixed-flow-note" role="note">
                 <span>固定步骤</span>
                 <div>
-                  <strong>每条搜索候选都会交给 TK Note</strong>
+                  <strong>TikTok 候选由 TK Note 采集，抖音单独读取公开原片</strong>
                   <p>TK Note 下载对应原片、帖子元数据、字幕或转写；采集失败会阻断后续镜头与模型分析。</p>
                 </div>
               </div>
@@ -435,7 +435,7 @@
     <div class="footer-index" aria-label="设置页索引">
       <div><span>开始</span><a href="#runtime">快速配置</a><a href="/">分析首页</a></div>
       <div data-server-owner-only><span>调整</span><a href="#advanced">高级设置</a><a href="#models">更换模型</a></div>
-      <div><span>流程</span><p>TK Note 必经</p><p>ShotLoom 切镜</p><p>视觉模型终审</p></div>
+      <div><span>流程</span><p>核实原片</p><p>拆解镜头</p><p>视觉模型终审</p></div>
     </div>
     <div class="footer-meta"><span>LOCAL-FIRST · 2026</span><a href="#main-content">回到顶部 ↑</a></div>
     <strong class="footer-wordmark" aria-hidden="true">ViralX</strong>

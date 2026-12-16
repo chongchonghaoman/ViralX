@@ -130,6 +130,61 @@ class WorkerServerTests(unittest.TestCase):
             self.assertEqual(second.status_code, 409)
             first.close()
 
+    def test_analysis_platform_is_forwarded_and_old_clients_default_to_tiktok(self):
+        seen = []
+
+        def fake_response(**_kwargs):
+            seen.append(worker_server.request.get_json())
+            return Response(iter([b'{"status":"success","done":true}\n']), mimetype="application/x-ndjson")
+
+        with patch.object(worker_server.web_app, "build_analyze_response", side_effect=fake_response):
+            self.client.post("/api/analyze", headers=self.headers, json={"keyword": "picture lights"})
+            self.client.post("/api/analyze", headers=self.headers, json={"keyword": "抖音主题", "platform": "douyin"})
+
+        self.assertEqual([item["platform"] for item in seen], ["tiktok", "douyin"])
+
+    def test_unknown_analysis_platform_is_rejected(self):
+        response = self.client.post(
+            "/api/analyze", headers=self.headers,
+            json={"keyword": "picture lights", "platform": "youtube"},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("douyin", response.get_json()["message"])
+
+    def test_retried_submission_preserves_job_and_does_not_charge_twice(self):
+        headers = {**self.headers, "X-ViralX-Submission":"a" * 32}
+        with patch.dict("os.environ", {"VIRALX_RATE_LIMIT_ANALYSES":"1"}):
+            client = worker_server.create_worker_app({ORIGIN}).test_client()
+        with patch.object(worker_server.web_app, "build_analyze_response",
+                          side_effect=lambda **kw: Response(iter([b'{"done":true}\n']))) as start:
+            first = client.post("/api/jobs", headers=headers, json={"keyword":"picture lights"})
+            retry = client.post("/api/jobs", headers=headers, json={"keyword":"picture lights"})
+            self.assertEqual(first.status_code, 202)
+            self.assertEqual(retry.status_code, 202)
+            self.assertEqual(first.get_json(), retry.get_json())
+            self.assertEqual(start.call_count, 1)
+            for more_headers, word in [
+                (headers, "table lamps"),
+                ({**headers, "X-ViralX-Min-Likes":"0"}, "picture lights"),
+                ({**headers, "X-ViralX-Submission":"b" * 32}, "picture lights"),
+            ]:
+                other = client.post("/api/jobs", headers=more_headers, json={"keyword":word})
+                self.assertIn(other.status_code, (409,429))
+                self.assertNotIn("job_id", other.get_json())
+
+    def test_resume_retries_return_the_same_job_but_never_reuse_another_task(self):
+        headers = {**self.headers, "X-ViralX-Submission":"c" * 32}
+        path = "/api/jobs/tasks/" + "j" * 24 + "/resume"
+        with patch.object(worker_server.web_app, "build_resume_response",
+                          side_effect=lambda *_args, **kw: Response(iter([b'{"done":true}\n']))) as resume:
+            first = self.client.post(path, headers=headers)
+            again = self.client.post(path, headers=headers)
+            self.assertEqual(first.status_code, 202)
+            self.assertEqual(first.get_json(), again.get_json())
+            self.assertEqual(resume.call_count, 1)
+            other = self.client.post(path.replace("j" * 24, "k" * 24), headers=headers)
+            self.assertNotEqual(first.get_json()["job_id"], other.get_json().get("job_id"))
+
     def test_analysis_job_spools_ndjson_for_short_polling_requests(self):
         def fake_response(**_kwargs):
             return Response(iter([

@@ -1427,6 +1427,9 @@ class AIAnalyzer:
         video_id = video_data.get('video_id', '')
         expected_video_id = str(video_id or '')
         acquisition_provider = 'tk-note' if is_tiktok_url(video_url or '') else 'yt-dlp'
+        collector = 'TK Note' if acquisition_provider == 'tk-note' else '原片'
+        if video_data.get('platform') == 'douyin':
+            collector = '抖音'
 
         def emit(stage, status, label, progress):
             if progress_callback:
@@ -1475,8 +1478,10 @@ class AIAnalyzer:
                 'model_status': 'not_run',
             }
 
-        emit('collection', 'running', 'TK Note 正在获取原片与原帖数据' if self.local_vision
-             else 'TK Note 正在采集原片、字幕与元数据', 24)
+        label = '正在获取抖音原片与原帖数据' if collector == '抖音' else '正在获取原片与原帖数据'
+        if collector == 'TK Note':
+            label = 'TK Note 正在获取原片与原帖数据' if self.local_vision else 'TK Note 正在采集原片、字幕与元数据'
+        emit('collection', 'running', label, 24)
         try:
             prepare_kwargs = {'force': force_collect}
             if media_url:
@@ -1498,9 +1503,9 @@ class AIAnalyzer:
             acquisition_details = asset.analysis_details()
             video_data.update(asset.video_fields())
         except VideoIngestError as exc:
-            emit('collection', 'error', 'TK Note 证据采集失败，后续步骤未运行', 40)
+            emit('collection', 'error', f'{collector} 证据采集失败，后续步骤未运行', 40)
             return {
-                'analysis': f'TK Note 证据采集失败：{exc}',
+                'analysis': f'{collector} 证据采集失败：{exc}',
                 'analysis_provider': 'pipeline',
                 'pipeline_stage': 'collection',
                 'pipeline_status': 'error',
@@ -1537,7 +1542,7 @@ class AIAnalyzer:
                 **acquisition_details,
             }
 
-        emit('collection', 'complete', 'TK Note 证据包已保存', 40)
+        emit('collection', 'complete', f'{collector} 证据包已保存', 40)
         engine_label = {
             'direct': f'{self.model_name or self.model_provider} 原片视觉理解',
             'auto': 'ShotLoom Core（失败时回退 LibTV）',
@@ -1597,7 +1602,7 @@ class AIAnalyzer:
             ),
             68,
         )
-        emit('evidence-merge', 'running', '正在合并平台、TK Note 与镜头证据', 72)
+        emit('evidence-merge', 'running', '正在核对原帖信息与镜头证据', 72)
 
         def read_evidence(path_value, limit=60000):
             try:

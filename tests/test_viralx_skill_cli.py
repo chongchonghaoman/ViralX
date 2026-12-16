@@ -64,6 +64,20 @@ class ViralXSkillClientTests(unittest.TestCase):
         self.assertEqual(exit_code, 2)
         self.assertIn("missing key", output.getvalue())
 
+    @patch.object(MODULE, "stream_analyze", return_value=0)
+    def test_analyze_platform_is_explicit_and_keyword_is_preserved(self, mock_stream):
+        self.assertEqual(MODULE.main(["analyze", "  camping light  ", "--platform", "douyin"]), 0)
+        payload = mock_stream.call_args.args[1]
+        self.assertEqual(payload["keyword"], "  camping light  ")
+        self.assertEqual(payload["platform"], "douyin")
+
+    @patch.object(MODULE, "stream_analyze", return_value=0)
+    def test_analyze_omits_platform_for_legacy_default(self, mock_stream):
+        self.assertEqual(MODULE.main(["analyze", "camping light"]), 0)
+        payload = mock_stream.call_args.args[1]
+        self.assertEqual(payload["keyword"], "camping light")
+        self.assertNotIn("platform", payload)
+
 
 if __name__ == "__main__":
     unittest.main()

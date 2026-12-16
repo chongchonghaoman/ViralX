@@ -1,0 +1,2 @@
+# Optional for JavaScript-rendered public share pages. Uses installed Google Chrome.
+playwright>=1.50,<2

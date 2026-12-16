@@ -15,6 +15,33 @@ const failure = (status, message) => new Response(JSON.stringify({status:"error"
   status, headers: {"Content-Type":"application/json; charset=utf-8", "Cache-Control":"no-store"},
 });
 
+// A job can start even when its acknowledgment is lost. Only the paired
+// Worker job routes deduplicate submissions. Never retry other writes.
+async function fetchWorker(path, query, options) {
+  const isJob = options.method === "POST" && (path === "/api/jobs" || path.startsWith("/api/jobs/tasks/"));
+  let retryable = options.method === "GET";
+  if (isJob && typeof globalThis.crypto?.getRandomValues === "function") {
+    const id = crypto.getRandomValues(new Uint8Array(16));
+    options.headers.set("X-ViralX-Submission", Array.from(id, n => n.toString(16).padStart(2, "0")).join(""));
+    retryable = true;
+  }
+  const deadline = Date.now() + 9000;
+  for (let attempt = 1; ; attempt++) {
+    let response, failure;
+    try {
+      response = await fetch(workerOrigin + path + query, options);
+      if (![502, 503, 504].includes(response.status)) return response;
+    } catch (error) {
+      failure = error;
+    }
+    if (!retryable || attempt >= 3 || Date.now() >= deadline) {
+      if (!response) throw failure;
+      return response;
+    }
+    if (response?.body?.cancel) await response.body.cancel().catch(() => {});
+  }
+}
+
 export async function onRequest({request}) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/$/, "");
@@ -39,12 +66,12 @@ export async function onRequest({request}) {
       options.body = await request.arrayBuffer();
       if (options.body.byteLength > 98304) return failure(413, "请求体过大。");
     }
-    const upstream = await fetch(workerOrigin + route + query, options);
+    const upstream = await fetchWorker(route, query, options);
     if (upstream.status >= 300 && upstream.status < 400 || upstream.status >= 500)
       return failure(503, "分析服务暂时离线，仍可使用本地拉片工作台。");
     return new Response(upstream.body, {status:upstream.status, headers:{
       "Content-Type": upstream.headers.get("Content-Type") || "application/json; charset=utf-8",
-      "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff", "X-ViralX-Relay":"edge-1",
+      "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff", "X-ViralX-Relay":"edge-2",
     }});
   } catch {
     return failure(503, "暂时无法连接分析服务，仍可使用本地拉片工作台。");

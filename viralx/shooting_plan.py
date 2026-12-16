@@ -2,6 +2,8 @@
 import math
 import re
 
+from . import tutorial_plan
+
 
 def observation_keys(count):
     return tuple(f"frame{i}" for i in range(1, count + 1)) + ("lesson",)
@@ -32,7 +34,7 @@ def reference_groups(duration, cuts, maximum=9):
 
 def shot_timing(duration, count, starts=None):
     """Use source group boundaries or measured PTS. Never reserve a hook or CTA."""
-    if not math.isfinite(duration) or duration <= 0 or not 3 <= count <= 9:
+    if not math.isfinite(duration) or duration <= 0 or not 3 <= count <= 32:
         raise ValueError("invalid source duration or frame count")
     ticks = max(count, round(duration * 10))
     if starts is not None and len(starts) == count:
@@ -360,10 +362,13 @@ def render_script(target, brief, fact, result, source, duration, fit, author="",
     count = len(source)
     starts = [g[0] for g in groups] if groups else times
     timing = shot_timing(duration, count, starts)
-    shots = _filming_plan(target, target + " " + fact, result, source, timing)
+    screen = bool(result.get("screen_steps"))
+    shots = (tutorial_plan.compose(result["screen_steps"], timing, source, target, brief)
+             if screen else _filming_plan(target, target + " " + fact, result, source, timing))
     seconds = _duration_text(timing[-1][1])
-    setup = result["setup"]
-    if not _aligned(setup, " ".join(o for o, _ in source), fact) or len(setup) > 90:
+    setup = ("用演示账号录屏，隐藏通知和私人资料。先录一遍完整操作，再按下方时间点配音。"
+             if screen else result["setup"])
+    if not screen and (not _aligned(setup, " ".join(o for o, _ in source), fact) or len(setup) > 90):
         setup = f"准备自家的{target}，先对齐首帧的视角、主体大小和背景，再按下列顺序摆位。"
     route = []
     for shot in shots:
@@ -378,16 +383,30 @@ def render_script(target, brief, fact, result, source, duration, fit, author="",
               "按实际取样时间分段，段落起止不代表原片切点。")
     audio = ("有时间字幕的段落保留原意，未覆盖处留现场声。" if result.get("transcript") else
              "未取得分时字幕，口播只依据画面和产品资料拟写。")
+    original = result.get("source_duration", duration)
+    product = f"本片实拍{target}。{brief or '只换成自家实物与出镜人。原片的品牌、参数和未确认的功能不沿用。'}"
+    if screen:
+        visual = f"按讲解停顿与画面切点编为 {count} 组。每组标出原片取样时间，组间不一定需要切画面。"
+        product = f"录制{target}的实际操作。{brief or '示例内容换成自己的素材，涉及其他应用时保留工具切换过程。'}"
+    if result.get("local_asr"):
+        audio = "依据本机语音识别分段改写，专名和按钮请对照原片复核。"
+    if result.get("silent_screen"):
+        audio = "未取得可用转写，以下为录屏草稿，原片讲解待核对。"
+        visual = "按画面取样分组，无法从静态画面确认操作先后。"
+    if original > duration:
+        visual += f"已略去 {seconds} 秒后的平台尾卡。"
     plan = [f"**{target} · {seconds} 秒 · {count} 镜拍摄脚本**", "", intro, "",
             "### 拍摄方案", "",
-            f"- **参考来源** {author + ' · ' if author else ''}原片 {duration:.2f} 秒。{fit}。",
+            f"- **参考来源** {author + ' · ' if author else ''}原片 {original:.2f} 秒。{fit}。",
             f"- **时间对照** {visual}",
             f"- **现场准备** {setup}",
-            f"- **产品替换** 本片实拍{target}。{brief or '只换成自家实物与出镜人。原片的品牌、参数和未确认的功能不沿用。'}",
+            f"- **产品替换** {product}",
             f"- **口播与声音** {audio}口播、屏幕字幕和收音说明均供本次拍摄使用。", "",
             "### 逐镜拍摄", ""]
     for pos, (item, (observation, citation)) in enumerate(zip(shots, source)):
-        voice = f"「{item['line']}」" if item["line"] else "留现场声"
+        voice = f"「{item['line']}」" if item["line"] else ("停顿，留出看清画面的时间" if screen else "留现场声")
+        if result.get("silent_screen"):
+            voice = "待核对原声"
         plan.extend([
             f"#### 镜 {pos+1:02d} · {_duration_text(item['start'])}–{_duration_text(item['end'])} 秒 · {item['name']}",
             "", f"- **原片参考** {observation} {citation}",
@@ -399,19 +418,24 @@ def render_script(target, brief, fact, result, source, duration, fit, author="",
             f"- **口播** {voice}",
             f"- **屏幕字幕** {item['caption']}",
             f"- **声音** {item['sound']}",
-            f"- **剪辑要点** {_edit_notes(pos, groups, shots)}", "",
+            f"- **剪辑要点** {tutorial_plan.edit_note(groups[pos], pos == count - 1) if screen and groups else _edit_notes(pos, groups, shots)}", "",
         ])
     lines = []
     for item in shots:
-        line = item["line"] or "（留现场声）"
+        line = item["line"] or ("（停顿）" if screen else "（留现场声）")
         if not lines or line != lines[-1]:
             lines.append(line)
+    if result.get("silent_screen"):
+        lines = ["未取得可用的分时转写，暂不生成连贯口播。"]
+    checks = ([f"- **画面对照** 对齐每一步的操作区与结果，录屏成片约 {seconds} 秒。",
+               "- **产品核对** 用当前版本实录，确认入口、按钮与口播一致，遮住账号、文件名和私人消息。"]
+              if screen else [f"- **画面对照** 按镜号对齐原片和实拍画面。核对首尾构图、手势和景别，成片约 {seconds} 秒。",
+                              "- **产品核对** 逐条核对自家实物与台词。只使用自己拍摄的画面、录音和已确认的产品信息。"])
     plan.extend(["### 连贯口播", "", " ".join(lines), "",
                  "### 开拍与交片检查", "",
-                 f"- **画面对照** 按镜号对齐原片和实拍画面。核对首尾构图、手势和景别，成片约 {seconds} 秒。",
-                 "- **产品核对** 逐条核对自家实物与台词。只使用自己拍摄的画面、录音和已确认的产品信息。",
+                 *checks,
                  "- **字幕核对** 竖屏预览，检查字幕是否遮住操作位置，按时间轴核对字幕与动作。"])
-    notes = _optional_notes(source)
+    notes = tutorial_plan.optional_notes(source) if screen else _optional_notes(source)
     if notes:
         plan.extend(["", "### 可选优化", ""])
         for number, note in notes:

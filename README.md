@@ -7,7 +7,7 @@
 
 <h1 align="center">把爆款拆到每一秒，把结论还给证据。</h1>
 
-<p align="center">输入产品关键词，自动找 TikTok 参考视频。对照原片的开头、节奏与构图，按你的卖点生成拍摄脚本。<br>Web 应用 · Codex Agent Skill · 开源</p>
+<p align="center">选抖音或 TikTok，用关键词找参考视频。对照原片的开头、节奏与构图，按你的卖点生成拍摄脚本。<br>Web 应用 · Codex Agent Skill · 开源</p>
 
 <p align="center">
   <a href="https://github.com/chongchonghaoman/ViralX/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/chongchonghaoman/ViralX/ci.yml?branch=main&style=flat-square&label=tests"></a>
@@ -18,7 +18,7 @@
 
 <p align="center">
   <a href="https://viralx.metrolabs.mobi">在线主页</a> ·
-  <a href="https://viralx.metrolabs.mobi/#analysis-studio">搜索 TikTok</a> ·
+  <a href="https://viralx.metrolabs.mobi/#analysis-studio">搜索短视频</a> ·
   <a href="docs/public-discovery.md">公开搜索和本机模型</a> ·
   <a href="https://metrolabs.mobi/#/project/viralx">作品集案例</a> ·
   <a href="#前后对比与省掉的人工">前后对比</a> ·
@@ -68,11 +68,11 @@
 
 ### 02 · 等待自动采集、取证与复刻编排
 
-先列出入选的 TikTok 原帖，再通过 TK Note 取得视频。本机视觉模式只看按时间采样的画面，先记录观察结果，再结合卖点改编，不推断音频或评论。支持的分析方式取决于运行环境。
+网页默认搜索抖音，先核对公开原帖和原片。启用本机普通话转写后，软件教程会结合解说停顿和画面变化拆成录屏步骤。切到 TikTok 后沿用原有搜索源和 TK Note。详见[公开搜索与配置](docs/public-discovery.md)。
 
 ### 03 · 拿到报告直接进拍摄或团队协作
 
-打开阅读视图核对关键时间帧，切换到 **Markdown 源码视图一键复制**，直接交给摄影或运营同事开拍。
+打开阅读视图核对关键画面、操作顺序和改写口播。可复制或下载 Markdown 脚本，也可单独下载按镜头计时的屏幕短字幕 SRT。
 
 ---
 
@@ -83,7 +83,7 @@
 | 入口方式 | 适用场景 | 模型与配置 |
 | --- | --- | --- |
 | [`$viralx-agent`](.agents/skills/viralx-agent) | **日常推荐**：贴一条链接或本地 MP4 直接出拉片报告与脚本 | 复用当前 Codex 模型，**无需额外模型 API Key** |
-| [`$viralx`](.agents/skills/viralx) | 调用已部署的 ViralX Web Worker 批量发现与分析 | 依赖服务端 `RAPIDAPI_KEY` 与视觉模型配置 |
+| [`$viralx`](.agents/skills/viralx) | 调用已部署的 ViralX Web Worker 批量发现与分析 | 可用平台和模型以服务端 `health` 返回为准 |
 | **Web 工作台** | 团队可视化浏览报告、切换阅读/源码视图、管理关键词任务 | 集中由 ViralX Worker 运行，支持会话级 BYOK |
 
 把下面这段指令发给 Codex 即可安装并开始使用：

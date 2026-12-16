@@ -6,9 +6,11 @@
   let runtimeMode = "unknown";
   let runtimeAnalysisReady = false;
   let runtimeSearchReady = false;
+  let runtimeSearchPlatforms = ["tiktok"];
   let runtimeBlocker = "checking";
   let resultRevealHandled = false;
   let runtimeCheckPromise = null;
+  let recheckingForSubmit = false;
 
   const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   const gsapReady = () => !motionPreference.matches && typeof window.gsap !== "undefined";
@@ -233,7 +235,7 @@
       const text = document.createElement("div");
       text.className = "subscription-link__copy";
       const label = document.createElement("strong");
-      label.textContent = `${item.label || item.provider || "TikTok 搜索源"}${item.recommended ? " · 推荐" : ""}`;
+      label.textContent = `${item.label || item.provider || `${platformLabel(item.platform)} 搜索源`}${item.recommended ? " · 推荐" : ""}`;
       const note = document.createElement("small");
       note.textContent = item.note || "查看 RapidAPI 订阅方案";
       const link = document.createElement("a");
@@ -269,6 +271,7 @@
 
   function showInlineError(message, payload = {}) {
     const error = byId("error");
+    error.dataset.runtimeOffline = String(payload.runtimeOffline === true);
     document.querySelector(".pipeline-panel").hidden = false;
     error.replaceChildren();
     error.classList.remove("error--actionable");
@@ -290,6 +293,7 @@
 
   function clearInlineError() {
     const error = byId("error");
+    delete error.dataset.runtimeOffline;
     error.replaceChildren();
     error.classList.remove("error--actionable");
     error.hidden = true;
@@ -316,25 +320,64 @@
     }
   }
 
+  function selectedPlatform() {
+    return document.querySelector('[data-platform][aria-pressed="true"]')?.dataset.platform || "douyin";
+  }
+
+  function platformLabel(platform = selectedPlatform()) {
+    return platform === "tiktok" ? "TikTok" : "抖音";
+  }
+
+  function linkPlatform(value) {
+    if (!isDirectVideoSource(value)) return "";
+    const host = new URL(value.trim()).hostname;
+    if (/(^|\.)(ies)?douyin\.com$/i.test(host)) return "douyin";
+    return /(^|\.)tiktok\.com$/i.test(host) ? "tiktok" : "";
+  }
+
+  function selectPlatform(platform) {
+    if (selectedPlatform() !== platform && !byId("analyze-btn").disabled) {
+      clearInlineError();
+      if (!byId("results").childElementCount || !byId("results").querySelector(".video-card")) {
+        document.querySelector(".pipeline-panel").hidden = true;
+      }
+    }
+    document.querySelectorAll("[data-platform]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.platform === platform));
+    });
+    syncPrimaryActions();
+  }
+
+  function canSearchPlatform() {
+    return runtimeSearchReady && runtimeSearchPlatforms.includes(selectedPlatform());
+  }
+
   function sourceReady() {
     if (!runtimeAnalysisReady) return false;
     const value = byId("keyword")?.value || "";
-    return isDirectVideoSource(value) || runtimeSearchReady;
+    return isDirectVideoSource(value) || canSearchPlatform();
   }
 
   function primaryActionLabel(navigation = false) {
     if (runtimeAnalysisReady && navigation) return "开始分析";
-    if (sourceReady()) return isDirectVideoSource(byId("keyword")?.value) ? "分析原片" : "搜 TikTok 并分析";
-    if (runtimeAnalysisReady && !runtimeSearchReady) return "需要搜索 Key";
+    if (sourceReady()) return isDirectVideoSource(byId("keyword")?.value) ? "分析原片"
+      : selectedPlatform() === "douyin" ? "搜抖音并分析" : "搜 TikTok 并分析";
+    if (runtimeAnalysisReady && !canSearchPlatform()) return `${platformLabel()} 搜索暂不可用`;
     return {
       checking: "正在连接服务",
       server_config_missing: "配置视觉模型",
       local_config_missing: "完成本机配置",
-      offline: "实时分析暂离线",
+      offline: "重连并分析",
     }[runtimeBlocker] || "查看实时状态";
   }
 
   function syncPrimaryActions() {
+    if (runtimeAnalysisReady && byId("error")?.dataset.runtimeOffline === "true") {
+      clearInlineError();
+      if (!byId("results").childElementCount && byId("loading").hidden) {
+        document.querySelector(".pipeline-panel").hidden = true;
+      }
+    }
     if (byId("keyword").value.trim()) {
       byId("source-error").hidden = true;
       byId("keyword").removeAttribute("aria-invalid");
@@ -368,6 +411,12 @@
         runtimeMode = data.runtime || "local";
         runtimeAnalysisReady = Boolean(data.analysis_ready);
         runtimeSearchReady = Boolean(data.configured?.keyword_search);
+        runtimeSearchPlatforms = Array.isArray(data.keyword_search_platforms)
+          ? data.keyword_search_platforms : ["tiktok"];
+        if (runtimeSearchReady && !canSearchPlatform() && !isDirectVideoSource(byId("keyword").value)
+          && runtimeSearchPlatforms.length === 1 && runtimeBlocker === "checking") {
+          selectPlatform(runtimeSearchPlatforms[0]);
+        }
         if (runtimeMode === "worker") {
           runtimeBlocker = runtimeAnalysisReady
             ? (runtimeSearchReady ? "ready" : "search_config_missing")
@@ -540,8 +589,9 @@
     const url = URL.createObjectURL(new Blob([text], {type: type + ";charset=utf-8"}));
     const link = document.createElement("a");
     const product = currentModalMarkdown.match(/^\*\*(.+?) · [\d.]+ 秒 · \d+ 镜拍摄脚本\*\*$/m)?.[1] || byId("modal-title").textContent;
-    const author = currentModalMarkdown.match(/^- \*\*参考来源\*\* (@[\w.-]+)/m)?.[1];
-    const basename = ["ViralX", product, author].filter(Boolean).join("-").replace(/[\\/:*?"<>|\s]/g, "-").slice(0, 96);
+    const author = currentModalMarkdown.match(/^- \*\*参考来源\*\* (?:抖音 · ([^\r\n]+?) · 原片|(@[\w.-]+))/m);
+    const creator = (author?.[1] || author?.[2])?.trim();
+    const basename = ["ViralX", product, creator].filter(Boolean).join("-").replace(/[\\/:*?"<>|\s]/g, "-").slice(0, 96);
     link.download = basename + (subtitles ? ".srt" : ".md");
     link.href = url;
     byId("modal").appendChild(link);
@@ -592,9 +642,6 @@
     modal.classList.toggle("shooting-script", isScript);
     markReferenceSections(modalContent);
     buildReportOutline(modalContent, isScript);
-    modalContent.scrollTop = 0;
-    byId("report-outline").scrollTop = 0;
-    byId("report-outline").scrollLeft = 0;
     byId("modal-source").textContent = currentModalMarkdown;
     const lineCount = currentModalMarkdown.split(/\r?\n/).length;
     byId("source-stats").textContent = `${lineCount} 行 · ${currentModalMarkdown.length.toLocaleString("zh-CN")} 字符`;
@@ -603,6 +650,10 @@
     setReportView("reading");
 
     if (!modal.open) modal.showModal();
+    // Closed dialogs have no layout box, so scroll writes there are ignored.
+    modalContent.scrollTop = 0;
+    byId("report-outline").scrollTop = 0;
+    byId("report-outline").scrollLeft = 0;
     document.body.dataset.modalOpen = "true";
 
     if (gsapReady()) {
@@ -726,19 +777,25 @@
     refreshButton.disabled = isBusy;
     analyzeButton.setAttribute("aria-busy", String(isBusy));
     analyzeButton.textContent = isBusy ? "正在分析…" : primaryActionLabel(false);
-    document.querySelectorAll(".keyword-item").forEach((button) => { button.disabled = isBusy; });
+    document.querySelectorAll(".keyword-item, [data-platform]").forEach((button) => { button.disabled = isBusy; });
+    byId("keyword").readOnly = isBusy;
     byId("results")?.setAttribute("aria-busy", String(isBusy));
   }
 
-  function handleAnalyzeAction(refresh = false) {
-    if (byId("analyze-btn").disabled) return;
-    if (runtimeBlocker === "checking") {
-      checkRuntime().then(() => {
-        if (runtimeBlocker !== "checking") handleAnalyzeAction(refresh);
-      });
-      return;
-    }
+  async function handleAnalyzeAction(refresh = false) {
+    if (byId("analyze-btn").disabled || recheckingForSubmit) return;
     const source = byId("keyword")?.value.trim() || "";
+    if (runtimeBlocker === "checking" || runtimeBlocker === "offline") {
+      recheckingForSubmit = true;
+      runtimeBlocker = "checking";
+      syncPrimaryActions();
+      try {
+        await checkRuntime();
+      } finally {
+        recheckingForSubmit = false;
+      }
+      if (byId("analyze-btn").disabled || byId("keyword").value.trim() !== source) return;
+    }
     if (!runtimeAnalysisReady) {
       const configurationMissing = ["server_config_missing", "local_config_missing"].includes(runtimeBlocker);
       if (configurationMissing && !refresh) {
@@ -747,12 +804,13 @@
       }
       showInlineError(configurationMissing
         ? "分析服务已经在线，但当前标签页没有可用的视觉模型配置。请在本标签页打开设置，填写后点击“保存并返回分析页”；新标签页不会共享 Key。"
-        : "实时分析服务当前离线。网站内容与方法仍可浏览，服务恢复后可直接在这里开始分析。");
+        : "暂时连不上实时分析服务。请稍后点击“重连并分析”，或先使用本地拉片工作台。",
+        {runtimeOffline: !configurationMissing});
       byId("analysis-studio")?.scrollIntoView({ behavior: motionPreference.matches ? "auto" : "smooth", block: "center" });
       return;
     }
-    if (!isDirectVideoSource(source) && !runtimeSearchReady) {
-      showInlineError("直链分析已经就绪；关键词发现还缺少 RapidAPI Key。同一把 Key 用于已订阅的多源搜索链，你也可以先粘贴视频直链。");
+    if (!isDirectVideoSource(source) && !canSearchPlatform()) {
+      showInlineError(`直链分析已经就绪。当前服务未开启${platformLabel()}关键词搜索，请粘贴视频链接或选择其他可用平台。`);
       byId("keyword")?.focus();
       return;
     }
@@ -764,6 +822,7 @@
     if (source) return source;
     const author = String(video?.author || "").trim();
     const videoId = String(video?.video_id || "").trim();
+    if (video?.platform === "douyin") return /^\d{15,21}$/.test(videoId) ? `https://www.douyin.com/video/${videoId}` : "";
     return author && videoId ? `https://www.tiktok.com/@${author}/video/${videoId}` : "";
   }
 
@@ -873,7 +932,7 @@
     const box = byId("shortlist");
     box.replaceChildren();
     const title = document.createElement("strong");
-    title.textContent = "已选参考 · " + data.query;
+    title.textContent = (data.error_code === "index_only" ? "索引结果，原片未核实 · " : "已选参考 · ") + data.query;
     box.appendChild(title);
     if (data.notice) {
       const notice = document.createElement("small");
@@ -883,15 +942,19 @@
     const origins = { "public-index": "公开搜索", "index-cache": "近期搜索", library: "历史收录", "verified-cache": "6 小时内已核实" };
     for (const item of data.candidates) {
       const url = videoSourceUrl(item);
-      if (!/^https:\/\/www\.tiktok\.com\/@[\w.-]+\/video\/\d+\/?(?:[?#].*)?$/i.test(url)) continue;
+      const douyin = /^https:\/\/www\.douyin\.com\/video\/\d{15,21}\/?$/.test(url);
+      if (!douyin && !/^https:\/\/www\.tiktok\.com\/@[\w.-]+\/video\/\d+\/?(?:[?#].*)?$/i.test(url)) continue;
       const link = document.createElement("a");
       link.href = url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       const name = document.createElement("span");
-      name.textContent = "@" + String(item.author || "").replace(/^@/, "") + " · " + String(item.title || "").slice(0, 90);
+      const author = item.author ? (douyin ? "" : "@") + String(item.author).replace(/^@/, "") + " · " : "";
+      name.textContent = author + String(item.title || "").slice(0, 90);
       const stats = document.createElement("small");
-      stats.textContent = [origins[item.discovery_source] || "多源搜索", compactCount(item.likes) + " 赞", "看原帖 ↗"].join(" · ");
+      const likes = item.likes === null || item.likes === undefined || Number(item.likes) <= 0 ? "赞数未公开" : `${compactCount(item.likes)} 赞`;
+      const source = douyin ? (item.discovery_source === "douyin-index" ? "抖音索引" : "抖音") : "TikTok";
+      stats.textContent = [source, origins[item.discovery_source], likes, "看原帖 ↗"].filter(Boolean).join(" · ");
       link.append(name, stats);
       box.appendChild(link);
     }
@@ -916,7 +979,8 @@
       if (["not_run", "not_used", "skipped", ""].includes(normalized)) return labels.notRun;
       return labels.unknown;
     };
-    const acquisitionName = acquisitionProvider === "tk-note" ? "TK Note" : acquisitionProvider || "视频采集";
+    const acquisitionName = acquisitionProvider === "tk-note" ? "TK Note"
+      : acquisitionProvider === "douyin" ? "抖音原片" : acquisitionProvider || "视频采集";
     const acquisitionLabel = `${acquisitionName} · ${lifecycleLabel(acquisitionStatus, {
       completed: "已采集", partial: "部分采集", running: "采集中", failed: "采集失败", notRun: "未运行", unknown: "状态未知",
     })}`;
@@ -972,9 +1036,9 @@
       </button>
       <div class="video-stats" aria-label="视频数据">
         <div class="stat"><div class="stat-label">作者</div><div class="stat-value">${escapeHtml(video.author || "未知")}</div></div>
-        <div class="stat"><div class="stat-label">点赞</div><div class="stat-value">${compactCount(video.likes)}</div></div>
-        <div class="stat"><div class="stat-label">评论</div><div class="stat-value">${compactCount(video.comments)}</div></div>
-        <div class="stat"><div class="stat-label">播放</div><div class="stat-value">${compactCount(video.views)}</div></div>
+        <div class="stat"><div class="stat-label">点赞</div><div class="stat-value">${video.likes === null || video.likes === undefined || Number(video.likes) <= 0 ? "未公开" : compactCount(video.likes)}</div></div>
+        <div class="stat"><div class="stat-label">评论</div><div class="stat-value">${video.platform === "douyin" && !Number(video.comments) ? "未公开" : compactCount(video.comments)}</div></div>
+        <div class="stat"><div class="stat-label">播放</div><div class="stat-value">${video.views === null || video.views === undefined || Number(video.views) <= 0 ? "未公开" : compactCount(video.views)}</div></div>
       </div>
       <div class="provider-row">
         <span class="provider-badge ${escapeHtml(acquisitionStatus || "not_run")}">${escapeHtml(acquisitionLabel)}</span>
@@ -1065,6 +1129,7 @@
     try {
       const requestBody = finalOnly ? {} : {
         keyword: retryThroughSearch ? searchQuery : source,
+        platform: video.platform || linkPlatform(source) || selectedPlatform(),
         refresh,
         target_video_id: retryThroughSearch ? String(video.video_id) : "",
         product_name: byId("product-name")?.value || "",
@@ -1097,6 +1162,7 @@
 
   async function analyze(refresh = false, relaxMinimum = false) {
     const keyword = byId("keyword").value.trim();
+    if (linkPlatform(keyword)) selectPlatform(linkPlatform(keyword));
     const productName = byId("product-name").value;
     const productInfo = byId("product-info").value;
     const loading = byId("loading");
@@ -1118,8 +1184,9 @@
     results.replaceChildren();
     resultRevealHandled = false;
     resetPipelineStages();
+    byId("search-stage").textContent = isDirectVideoSource(keyword) ? "识别链接" : `搜索${platformLabel()}`;
     updateResultCount(0, "分析中");
-    updateProgress(isDirectVideoSource(keyword) ? "正在获取原片" : "正在搜索 TikTok 相关视频", 2);
+    updateProgress(isDirectVideoSource(keyword) ? "正在获取原片" : `正在搜索 ${platformLabel()} 相关视频`, 2);
 
     const streamContainer = document.createElement("div");
     streamContainer.id = "stream-results";
@@ -1133,6 +1200,7 @@
     const handlePayload = (data) => {
       if (data.status === "error") {
         streamFailed = true;
+        if (Array.isArray(data.candidates)) renderShortlist(data);
         showInlineError(data.message || "分析没有完成，请检查来源后重试。", data);
         failActiveStage();
         updateProgress("分析链已中断", data.stage_progress || 0);
@@ -1171,19 +1239,15 @@
     };
 
     try {
-      await consumeAnalysisStream({ keyword, refresh, product_name: productName, product_info: productInfo,
+      await consumeAnalysisStream({ keyword, platform: selectedPlatform(), refresh, product_name: productName, product_info: productInfo,
         ...(relaxMinimum ? { include_below_minimum: true } : {}) }, handlePayload);
     } catch (error) {
       failActiveStage();
-      let hint;
-      if (error.status === 504) {
-        hint = "长任务被中转网关提前截断。请刷新页面切换到直连分析服务后重新开始；Worker 本身可能仍在继续运行。";
-      } else if (runtimeMode === "worker") {
-        hint = "实时分析服务可能刚刚离线，请稍后重试。";
-      } else {
-        hint = "请确认本地服务仍在运行后重试。";
-      }
-      showInlineError(`分析没有完成：${error.message}。${hint}`);
+      const message = String(error.message || "请求中断").replace(/[。.!！]+$/, "");
+      const hint = error.status === 504
+        ? "长任务被中转网关提前截断，后台可能仍在分析，请稍后查看。"
+        : error.status >= 400 && error.status < 500 ? "" : "请稍后重试。";
+      showInlineError(`分析未完成。${message}。${hint}`);
       updateResultCount(resultCards.size, "连接中断");
       checkRuntime({ silent: true });
     } finally {
@@ -1224,7 +1288,18 @@
     byId("copy-source-btn").addEventListener("click", copyMarkdownSource);
     byId("save-script-btn").addEventListener("click", () => saveReportFile(false));
     byId("save-srt-btn").addEventListener("click", () => saveReportFile(true));
-    byId("keyword").addEventListener("input", syncPrimaryActions);
+    byId("keyword").addEventListener("input", (event) => {
+      const platform = linkPlatform(event.target.value);
+      if (platform) selectPlatform(platform);
+      else syncPrimaryActions();
+    });
+    document.querySelectorAll("[data-platform]").forEach((button) => {
+      button.addEventListener("click", () => {
+        selectPlatform(button.dataset.platform);
+        const source = byId("keyword");
+        if (linkPlatform(source.value) && linkPlatform(source.value) !== button.dataset.platform) source.select();
+      });
+    });
     byId("keyword").addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229) {
         event.preventDefault();

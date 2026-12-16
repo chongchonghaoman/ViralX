@@ -48,7 +48,7 @@ The client never prints these values. TK Note task logs record only whether the 
 
 ### `health`
 
-Calls `GET /api/health` and prints formatted JSON. `configured` values are booleans and never contain key values.
+Calls `GET /api/health` and prints formatted JSON. `configured` values are booleans and never contain key values. The worker's `douyin_local_asr` flag indicates that local speech files are present. Check individual reports for transcription success.
 
 ### `keywords`
 
@@ -67,10 +67,14 @@ Calls `POST /api/analyze` with:
 }
 ```
 
+Pass `--platform douyin` or `--platform tiktok` to include the explicit
+top-level `platform` field. When omitted, the CLI leaves that field out for
+backward compatibility; the server applies its legacy TikTok default.
+
 The response is NDJSON. Each parsed event is emitted as one JSON line. Exit codes:
 
 - `0`: the stream completed without an application error.
 - `1`: network, HTTP, or invalid-response failure.
 - `2`: ViralX returned an application-level error, blocked video result, or nonzero failed-video count.
 
-The production EdgeOne runtime intentionally refuses full analysis because it cannot access a user's local source files, OpenCV runtime, or LibTV CLI credentials. Point `VIRALX_BASE_URL` at local Flask; the local runtime then executes TK Note, ShotLoom Core or the configured LibTV fallback, evidence merge, and the selected final model API. Connect LibTV from `/settings` only when that provider is selected or needed as an Auto fallback.
+The deployed EdgeOne site forwards requests to its configured worker. Without that relay, set `VIRALX_BASE_URL` to the local Flask service. Use the health response to determine available providers. On the local Qwen path, Douyin can use offline Mandarin speech recognition and TikTok can use TK Note timed captions. A script's SRT contains short screen captions for each shot. The rewritten voice lines are in the Markdown script.

@@ -4,24 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#EDEDED">
-  <meta name="description" content="输入产品关键词，ViralX 自动搜索 TikTok 参考视频，筛选原帖，参考画面和节奏生成产品拍摄脚本。">
+  <meta name="description" content="在抖音或 TikTok 搜索参考视频，ViralX 核对原帖，拆解画面和节奏，再按你的卖点生成拍摄脚本。">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>ViralX · 把爆款拆到每一秒</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.6.1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.6.1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.6.1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.6.1') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='showcase.css', v='1.6.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/hanken-grotesk/index.css', v='1.7.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/noto-sans-sc/index.css', v='1.7.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='tokens.css', v='1.7.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='viralx.css', v='1.7.1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='showcase.css', v='1.7.1') }}">
   <script defer src="{{ url_for('static', filename='vendor/marked@15.0.12/marked.min.js') }}" integrity="sha384-948ahk4ZmxYVYOc+rxN1H2gM1EJ2Duhp7uHtZ4WSLkV4Vtx5MUqnV+l7u9B+jFv+" crossorigin="anonymous"></script>
-  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.6.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js', v='1.6.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.6.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.6.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='vendor/gsap/DrawSVGPlugin.min.js', v='1.6.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='showcase.js', v='1.6.1') }}"></script>
-  <script defer src="{{ url_for('static', filename='viralx.js', v='1.6.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/gsap.min.js', v='1.7.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js', v='1.7.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='runtime-config.js', v='1.7.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='cloud-config.js', v='1.7.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='vendor/gsap/DrawSVGPlugin.min.js', v='1.7.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='showcase.js', v='1.7.1') }}"></script>
+  <script defer src="{{ url_for('static', filename='viralx.js', v='1.7.1') }}"></script>
 </head>
 <body>
   <a class="skip-link" href="#analysis-studio">跳到分析入口</a>
@@ -59,7 +59,7 @@
       </figure>
 
       <div class="hero-copy" data-motion="hero-copy">
-        <p class="kicker">VIRALX &nbsp; / &nbsp; TikTok 爆款搜索与分析</p>
+        <p class="kicker">VIRALX &nbsp; / &nbsp; 抖音与 TikTok 视频分析</p>
         <h1 id="hero-title">
           <picture class="hero-title-art" aria-hidden="true">
             <source media="(min-width: 40rem)" srcset="{{ url_for('static', filename='assets/viralx-title-shuei-wide.svg') }}">
@@ -67,22 +67,26 @@
           </picture>
           <span class="visually-hidden">把爆款拆到每一秒</span>
         </h1>
-        <p class="hero-lede">输入产品关键词，自动搜 TikTok 视频。看看同类产品怎么拍，再按你的卖点生成拍摄脚本。</p>
+        <p class="hero-lede">在抖音或 TikTok 搜同类产品，看看别人怎么拍，再用你的卖点生成拍摄脚本。</p>
       </div>
 
       <section class="analysis-studio" id="analysis-studio" aria-labelledby="studio-title" data-motion="hero-form">
         <div class="studio-heading">
           <div>
-            <h2 id="studio-title">你想参考哪类 TikTok 视频？</h2>
+            <h2 id="studio-title">你想参考哪类短视频？</h2>
           </div>
           <span class="runtime-chip" id="runtime-chip" data-state="checking"><i aria-hidden="true"></i><span id="runtime-label">正在连接实时分析服务</span></span>
         </div>
 
+        <div class="platform-search" role="group" aria-label="选择搜索平台">
+          <button class="platform-search__option" type="button" data-platform="douyin" aria-pressed="true">抖音</button>
+          <button class="platform-search__option" type="button" data-platform="tiktok" aria-pressed="false">TikTok</button>
+        </div>
         <div class="source-row">
           <div class="source-field">
             <label for="keyword" class="visually-hidden">产品关键词或视频链接</label>
             <input type="text" id="keyword" name="keyword" enterkeyhint="search" autocomplete="off" aria-describedby="source-help source-error" placeholder="输入产品词或粘贴视频链接">
-            <small class="source-help" id="source-help">支持中英文关键词，也可以直接粘贴 TikTok 或抖音链接。</small>
+            <small class="source-help" id="source-help">支持中英文关键词，粘贴视频链接可自动识别平台。</small>
           </div>
           <button class="btn btn-primary" id="analyze-btn" type="button">检查运行环境</button>
         </div>
@@ -110,6 +114,7 @@
           <button class="keyword-item" type="button" data-example="磁轴键盘">磁轴键盘</button>
           <button class="keyword-item" type="button" data-example="咖啡磨豆机">咖啡磨豆机</button>
           <button class="keyword-item" type="button" data-example="照画灯">照画灯</button>
+          <button class="keyword-item" type="button" data-example="腾讯元宝">腾讯元宝</button>
           <div class="keyword-list" id="keywords-list" aria-live="polite"></div>
           <a class="preview-shortcut" href="#evidence">
             <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 8v4M7 4v12M12 1v18M17 5v10M22 8v4"/></svg>
@@ -126,7 +131,7 @@
             <div class="progress-bar" id="progress-bar"></div>
           </div>
           <div class="pipeline-stages" aria-label="任务阶段" aria-live="polite">
-            <div class="stage" data-stage="discovery" data-state="idle"><span>01</span><strong>搜索 TikTok</strong><small class="stage__state">等待</small></div>
+            <div class="stage" data-stage="discovery" data-state="idle"><span>01</span><strong id="search-stage">搜索抖音</strong><small class="stage__state">等待</small></div>
             <div class="stage" data-stage="collection" data-state="idle"><span>02</span><strong>获取原片</strong><small class="stage__state">等待</small></div>
             <div class="stage" data-stage="shot-analysis" data-state="idle"><span>03</span><strong>拆解画面</strong><small class="stage__state">等待</small></div>
             <div class="stage" data-stage="evidence-merge" data-state="idle"><span>04</span><strong>校验证据</strong><small class="stage__state">等待</small></div>
@@ -150,7 +155,7 @@
       <div class="results-list" id="results" aria-busy="false"></div>
     </section>
 
-    <section class="example-stage" id="evidence" aria-labelledby="evidence-title" data-samples="{{ url_for('static', filename='assets/viralx-examples.json', v='1.6.1') }}">
+    <section class="example-stage" id="evidence" aria-labelledby="evidence-title" data-samples="{{ url_for('static', filename='assets/viralx-examples.json', v='1.7.1') }}">
       <div class="sample-copy">
         <div class="chapter-head">
           <div>
@@ -243,7 +248,7 @@
         <button type="button" data-phase="2" aria-pressed="false" aria-controls="phase-script"><span>03</span>生成脚本</button>
       </div>
       <div class="phase-detail" aria-live="polite">
-        <p id="phase-search">输入中文或英文产品词，自动搜索 TikTok 并筛选相关原帖。已有参考片？直接粘贴 TikTok 或抖音链接，或<a href="/studio.html">导入本地视频</a>。</p>
+        <p id="phase-search">选择抖音或 TikTok，用关键词搜索相关原帖。已有参考片？直接粘贴视频链接，或<a href="/studio.html">导入本地视频</a>。</p>
         <p id="phase-read" hidden>对照报告里的取样时间和画面描述，回到原帖核对构图与动作。取样时间标记原片位置，和新脚本的时间分开显示。</p>
         <p id="phase-script" hidden>分析前补充产品和卖点，生成后逐镜查看机位、动作、口播和剪辑建议。下载脚本交给拍摄同事，或把 SRT 字幕导入剪辑软件。</p>
         <button class="btn btn-primary" id="focus-source" type="button">开始分析</button>

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict, deque
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -24,10 +25,10 @@ from urllib.parse import urlsplit
 from flask import Flask, jsonify, make_response, request
 
 from .model_providers import normalize_model_config
-from . import web_app
+from . import local_speech, web_app
 
 
-WORKER_VERSION = "1.11.1"
+WORKER_VERSION = "1.13.0"
 WORKER_ID = "viralx-home-worker"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
@@ -123,7 +124,15 @@ class AnalysisJobStore:
             _updated_at, job_id = removable.pop(0)
             self._jobs.pop(job_id, None)
 
-    def create(self) -> str:
+    def find_submission(self, digest: bytes) -> str | None:
+        # One short-lived retry window, bounded by the existing in-memory spool.
+        with self._lock:
+            for job_id, job in self._jobs.items():
+                if job.get("submission") == digest and time.time() - job["created_at"] < 60:
+                    return job_id
+        return None
+
+    def create(self, submission: bytes | None = None) -> str:
         with self._lock:
             self._cleanup_locked()
             if len(self._jobs) >= self.max_jobs:
@@ -131,6 +140,7 @@ class AnalysisJobStore:
             job_id = secrets.token_urlsafe(24)
             now = time.time()
             self._jobs[job_id] = {
+                "submission": submission,
                 "events": [],
                 "bytes": 0,
                 "done": False,
@@ -237,6 +247,7 @@ def _request_config() -> dict[str, Any]:
             max(int(request.headers.get("X-ViralX-Min-Likes", "")), 0),
             100_000_000,
         )
+        config["douyin_min_likes"] = config["min_likes"]
     except (TypeError, ValueError):
         pass
     try:
@@ -317,14 +328,15 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
         _env_int("VIRALX_RATE_WINDOW_SECONDS", 3600, 60, 86_400),
     )
     cleanup_lock = threading.Lock()
+    submission_lock = threading.Lock()
     job_store = AnalysisJobStore(
         _env_int("VIRALX_JOB_RETENTION_SECONDS", 3600, 600, 21_600),
     )
     app = Flask("viralx_public_worker")
     app.config.update(MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES)
 
-    def start_response_job(response, current_config: dict[str, Any]) -> str:
-        job_id = job_store.create()
+    def start_response_job(response, current_config: dict[str, Any], submission: bytes | None) -> str:
+        job_id = job_store.create(submission)
         original_iterable = response.response
 
         def consume() -> None:
@@ -412,6 +424,9 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
                 body = request.get_json(silent=True)
                 if not isinstance(body, dict) or not _public_source_allowed(str(body.get("keyword") or "").strip()):
                     return jsonify({"status": "error", "message": "在线分析支持 TikTok、抖音链接或关键词。"}), 400
+                if not web_app.is_video_url(str(body.get('keyword') or '')) and body.get('platform', 'tiktok') not in ('douyin', 'tiktok'):
+                    return jsonify({"status": "error", "message": "platform 仅支持 douyin 或 tiktok。"}), 400
+                body.setdefault('platform', 'tiktok')
         return None
 
     @app.after_request
@@ -441,6 +456,7 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
         payload = web_app.build_health_payload(current_config, runtime_override="worker")
         payload.update({
             "release": WORKER_VERSION,
+            "douyin_local_asr": bool(local_speech.runtime() and payload.get("analysis_provider") == "local-qwen"),
             "service": {
                 "id": WORKER_ID,
                 "mode": "home-server",
@@ -491,6 +507,43 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
         response.response = guarded_stream()
         return response
 
+    def submit_job(task_id: str | None = None):
+        # The relay creates one random ID per POST, never per upstream attempt.
+        # Include the path, payload and configuration so an ID alone cannot
+        # recover a different client's result. Do not store headers or input.
+        token = request.headers.get("X-ViralX-Submission", "")
+        digest = None
+        if len(token) == 32 and all(c in "0123456789abcdef" for c in token):
+            fields = [token, request.path, *(request.headers.get(k, "") for k in sorted(ALLOWED_REQUEST_HEADERS))]
+            digest = hashlib.sha256(json.dumps(fields).encode() + request.get_data()).digest()
+
+        # Serialize only admission + registration, not the analysis itself.
+        with submission_lock:
+            job_id = job_store.find_submission(digest) if digest else None
+            if job_id is None:
+                admitted, rejection = admit_analysis()
+                if not admitted:
+                    return rejection
+                try:
+                    current_config = _request_config()
+                    if task_id is None:
+                        schedule_cache_cleanup(current_config)
+                        response = web_app.build_analyze_response(
+                            config_override=current_config,
+                            max_videos=web_app.MAX_ANALYZE_VIDEOS,
+                        )
+                    else:
+                        response = web_app.build_resume_response(task_id, config_override=current_config)
+                    job_id = start_response_job(response, current_config, digest)
+                except Exception:
+                    analysis_slots.release()
+                    raise
+        return jsonify({
+            "status": "accepted",
+            "job_id": job_id,
+            "poll_url": f"/api/jobs/{job_id}/events",
+        }), 202
+
     @app.post("/api/jobs")
     def create_analysis_job():
         body = request.get_json(silent=True) or {}
@@ -503,25 +556,7 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
         if len(str(body.get("product_name", ""))) > 200 or len(str(body.get("product_info", ""))) > 8000:
             return jsonify({"status": "error", "message": "产品信息超过公开分析服务限制。"}), 400
 
-        admitted, rejection = admit_analysis()
-        if not admitted:
-            return rejection
-        current_config = _request_config()
-        schedule_cache_cleanup(current_config)
-        try:
-            response = web_app.build_analyze_response(
-                config_override=current_config,
-                max_videos=web_app.MAX_ANALYZE_VIDEOS,
-            )
-            job_id = start_response_job(response, current_config)
-        except Exception:
-            analysis_slots.release()
-            raise
-        return jsonify({
-            "status": "accepted",
-            "job_id": job_id,
-            "poll_url": f"/api/jobs/{job_id}/events",
-        }), 202
+        return submit_job()
 
     @app.get("/api/jobs/<job_id>/events")
     def analysis_job_events(job_id: str):
@@ -540,21 +575,7 @@ def create_worker_app(origin_allowlist: set[str] | None = None) -> Flask:
     def create_resume_job(task_id: str):
         if not all(value.isalnum() or value in {"-", "_"} for value in task_id) or not 24 <= len(task_id) <= 96:
             return jsonify({"status": "error", "message": "任务 ID 无效"}), 400
-        admitted, rejection = admit_analysis()
-        if not admitted:
-            return rejection
-        current_config = _request_config()
-        try:
-            response = web_app.build_resume_response(task_id, config_override=current_config)
-            job_id = start_response_job(response, current_config)
-        except Exception:
-            analysis_slots.release()
-            raise
-        return jsonify({
-            "status": "accepted",
-            "job_id": job_id,
-            "poll_url": f"/api/jobs/{job_id}/events",
-        }), 202
+        return submit_job(task_id)
 
     @app.get("/api/tasks/<task_id>")
     def task_status(task_id: str):

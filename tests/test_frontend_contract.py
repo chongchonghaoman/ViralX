@@ -107,7 +107,7 @@ class FrontendContractTests(unittest.TestCase):
 
     def test_settings_explains_the_fixed_collection_and_visual_evidence_contract(self):
         self.assertIn("TK Note 采集故障处理", self.settings)
-        self.assertIn("每条搜索候选都会交给 TK Note", self.settings)
+        self.assertIn("TikTok 候选由 TK Note 采集，抖音单独读取公开原片", self.settings)
         self.assertIn("直接读取 TK Note 完整原片", self.settings)
         self.assertIn('id="shot-model-inherited-name"', self.settings)
         self.assertIn("原片直读 · 推荐", self.settings)
@@ -159,7 +159,7 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("let runtimeAnalysisReady = false;", self.home_js)
         self.assertIn("let runtimeSearchReady = false;", self.home_js)
         self.assertIn("function isDirectVideoSource(value)", self.home_js)
-        self.assertIn("if (!isDirectVideoSource(source) && !runtimeSearchReady)", self.home_js)
+        self.assertIn("if (!isDirectVideoSource(source) && !canSearchPlatform())", self.home_js)
         self.assertIn("直链分析已经就绪", self.home_js)
         self.assertNotIn("Boolean(data.analysis_ready && data.configured?.keyword_search)", self.home_js)
 
@@ -216,10 +216,18 @@ class FrontendContractTests(unittest.TestCase):
         self.assertIn("subscription-link-list", self.home_css)
         self.assertIn("min-height: 2.75rem", self.home_css)
 
+    def test_script_reader_resets_both_scroll_areas_after_open(self):
+        opening = self.home_js.split("function openModal(", 1)[1].split("function closeModal(", 1)[0]
+        visible = opening.index("modal.showModal()")
+        self.assertLess(opening.index('setReportView("reading")'), visible)
+        self.assertGreater(opening.index("modalContent.scrollTop = 0"), visible)
+        self.assertGreater(opening.index('byId("report-outline").scrollTop = 0'), visible)
+        self.assertGreater(opening.index('byId("report-outline").scrollLeft = 0'), visible)
+
     def test_edgeone_builder_rewrites_versioned_subscription_assets(self):
         home_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.home))
         settings_versions = set(re.findall(r"url_for\('static', filename='[^']+', v='([^']+)'\)", self.settings))
-        self.assertEqual(home_versions, {"1.6.1"})
+        self.assertEqual(home_versions, {"1.7.1"})
         self.assertEqual(settings_versions, home_versions)
         self.assertIn("const renderStaticUrls", self.build_js)
         self.assertIn('`/static/${filename}${version ? `?v=${version}` : ""}`', self.build_js)
@@ -407,7 +415,10 @@ class FrontendContractTests(unittest.TestCase):
     def test_unready_runtime_stays_on_analysis_page_and_explains_offline_state(self):
         self.assertIn("function syncPrimaryActions()", self.home_js)
         self.assertIn("function primaryActionLabel(navigation = false)", self.home_js)
-        self.assertIn('offline: "实时分析暂离线"', self.home_js)
+        self.assertIn('offline: "重连并分析"', self.home_js)
+        self.assertIn('runtimeBlocker === "checking" || runtimeBlocker === "offline"', self.home_js)
+        self.assertIn('if (runtimeAnalysisReady && byId("error")?.dataset.runtimeOffline === "true")', self.home_js)
+        self.assertIn("recheckingForSubmit", self.home_js)
         self.assertIn('server_config_missing: "配置视觉模型"', self.home_js)
         self.assertIn('location.assign(document.querySelector(".nav-secondary").href)', self.home_js)
         self.assertIn('action.href = "#analysis-studio"', self.home_js)
@@ -476,6 +487,17 @@ class FrontendContractTests(unittest.TestCase):
                 self.assertIn(asset.name, self.home)
         self.assertIn("for (const width of [640, 1024])", self.build_js)
         self.assertIn("`viralx-signal-orbit-${width}.webp`", self.build_js)
+
+    def test_platform_search_contract_covers_douyin_defaults_and_private_stats(self):
+        self.assertIn('data-platform="douyin" aria-pressed="true"', self.home)
+        self.assertIn('data-platform="tiktok" aria-pressed="false"', self.home)
+        self.assertIn('data-example="腾讯元宝"', self.home)
+        self.assertIn('id="search-stage">搜索抖音', self.home)
+        self.assertIn('platform: selectedPlatform()', self.home_js)
+        self.assertIn('data.keyword_search_platforms', self.home_js)
+        self.assertIn('["tiktok"]', self.home_js)
+        self.assertIn("赞数未公开", self.home_js)
+        self.assertIn('"未公开"', self.home_js)
 
 
 if __name__ == "__main__":

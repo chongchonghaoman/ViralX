@@ -20,6 +20,7 @@ from .tiktok_viral_analyzer import TikTokViralAnalyzer
 _ENDPOINT = "https://mcp.exa.ai/mcp?tools=web_search_advanced_exa"
 _POST = re.compile(r"https://www\.tiktok\.com/@([a-zA-Z0-9_.]{1,32})/video/([0-9]{15,21})/?(?:[?#].*)?")
 _ALIASES = {
+    "腾讯元宝": "tencent yuanbao",
     "咖啡磨豆机": "coffee grinder", "磨豆机": "coffee grinder", "咖啡机": "coffee maker",
     "露营灯": "camping lantern", "景观灯": "landscape lighting", "庭院灯": "garden lights",
     "太阳能庭院灯": "solar garden lights", "壁灯": "wall sconces", "画灯": "picture lights",
@@ -104,13 +105,18 @@ def _score(query, text):
 
 
 def _index(query):
+    return index_links(query, index_results(query, "www.tiktok.com", "TikTok"))
+
+
+def index_results(query, domain, platform):
+    """Return untrusted index hits. Only provider-specific validation may promote them."""
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
         "name": "web_search_advanced_exa", "arguments": {
-            "query": query, "includeDomains": ["www.tiktok.com"], "numResults": 40,
+            "query": query, "includeDomains": [domain], "numResults": 40,
             "textMaxCharacters": 550,
         },
     }}
-    unavailable = "TikTok 公开索引暂时不可用，请稍后重试。"
+    unavailable = f"{platform} 公开索引暂时不可用，请稍后重试。"
     for attempt in range(2):
         try:
             res = requests.post(_ENDPOINT, json=body, headers={"Accept": "application/json, text/event-stream"},
@@ -129,7 +135,7 @@ def _index(query):
                     if text.startswith("{"):
                         results = json.loads(text).get("results")
                         if isinstance(results, list):
-                            return index_links(query, results)
+                            return results
             break
         except requests.ConnectionError:
             if attempt:

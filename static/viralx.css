@@ -1195,6 +1195,7 @@ h3 {
 }
 
 .results-zone {
+  scroll-margin-top: calc(var(--nav-height) + 1.5rem);
   padding-block: var(--space-2xl) var(--space-4xl);
 }
 
@@ -1722,6 +1723,8 @@ h3 {
 
 .markdown-content a {
   color: var(--color-focus);
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-decoration-thickness: 0.08em;
   text-underline-offset: 0.2em;
 }
@@ -2402,8 +2405,36 @@ h3 {
 }
 .analysis-studio .studio-heading h2 { font-size: clamp(1.22rem, 2vw, 1.65rem); }
 .analysis-studio .runtime-chip { line-height: 1.45; letter-spacing: .02em; }
-.analysis-studio .source-row { margin-block-start: 1rem; }
+.analysis-studio .source-row { margin-block-start: .85rem; }
 .analysis-studio .source-field input { min-width: 0; font-size: 1rem; }
+.platform-search {
+  display: inline-flex;
+  padding: .24rem;
+  gap: .2rem;
+  margin-block-start: 1.1rem;
+  background: var(--color-ink);
+  border: 1px solid #ffffff24;
+  border-radius: 2rem;
+}
+.platform-search__option {
+  min-inline-size: 6.1rem;
+  min-block-size: 2.6rem;
+  padding: .35rem 1rem;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  color: var(--color-paper-3);
+  font-size: .98rem;
+  font-weight: 700;
+  transition: background-color .18s ease, color .18s ease;
+}
+.platform-search__option:hover { color: white; background: #ffffff14; }
+.platform-search__option[aria-pressed="true"] { background: var(--color-accent); color: var(--color-ink); }
+.platform-search__option:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+@media (max-width: 39.99rem) {
+  .platform-search { display: flex; }
+  .platform-search__option { flex: 1; min-block-size: 2.75rem; }
+}
 .analysis-studio .keyword-item { border-radius: var(--radius-sm); }
 .analysis-studio .keyword-item:hover { background: var(--color-paper); color: var(--color-ink); }
 .analysis-studio .source-help { color: var(--color-paper-3); }
@@ -2499,6 +2530,7 @@ h3 {
   display: grid; grid-template-columns: 6.2em minmax(0,1fr); gap: .9em;
   max-width: none; margin: 0; padding: .5rem 0; border-bottom: 1px solid var(--color-rule); line-height: 1.65;
 }
+.shooting-script .modal-content :is(.shooting-heading,h3) + ul > li > a { grid-column: 2; }
 .shooting-script .shooting-heading + ul > li:first-child { font-size: .94rem; color: var(--color-muted); }
 .shooting-script .shooting-heading + ul > li.voice-line { color: var(--color-ink); font-weight: 600; }
 .shooting-script #save-script-btn { background: var(--color-ink); color: var(--color-paper); }

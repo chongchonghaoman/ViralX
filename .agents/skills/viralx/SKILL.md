@@ -1,17 +1,17 @@
 ---
 name: viralx
-description: Call the ViralX web API from Codex to search TikTok topics, collect video evidence, run shot analysis, and return reports. Use when the user asks to invoke ViralX or analyze a TikTok/Douyin video with ViralX; do not use for generic frontend work.
+description: Call the ViralX web API from Codex to search Douyin or TikTok topics, collect video evidence, run shot analysis, and return reports. Use when the user asks to invoke ViralX or analyze a TikTok/Douyin video with ViralX; do not use for generic frontend work.
 ---
 
 # ViralX
 
-Use ViralX through its web API contract. The installed skill can probe the public site, but a complete analysis needs a local ViralX runtime because TK Note, source files, ShotLoom Core and any optional LibTV CLI login live on the user's computer.
+Use ViralX through its web API contract. A configured worker performs media collection and analysis. Check the hosted worker or a local ViralX runtime with `health` before starting.
 
 ## Route the request
 
 - For a TikTok or Douyin URL, call `analyze` directly. RapidAPI discovery is not involved.
-- For a search topic, call `analyze` with the topic. Inspect health first. A configured RapidAPI Key enables the subscribed sources. With `keyword_search_provider=public-index` the worker discovers indexed posts and checks them on TikTok without a visitor key. Keep recent searches and historical references distinct from new discoveries.
-- Every analysis follows one contract: provider-neutral multi-source discovery, TK Note collection, provider-neutral shot evidence, evidence merge, then the selected final model API. The recommended shot strategy is `shotloom`; LibTV is only an auditable fallback when explicitly enabled.
+- Check `keyword_search_platforms` in health. Use `--platform douyin` to search original public Douyin posts with the exact phrase, or `--platform tiktok` to search TikTok. The website starts on Douyin. Omitting the CLI option keeps the legacy TikTok default. Only TikTok uses RapidAPI or translated keywords.
+- Douyin uses public post verification and original media, TikTok uses TK Note. Both require shot evidence before synthesis. Do not treat unverified index links as completed analyses.
 - Before `analyze`, check the configured service with `health`. A standalone Flask server can run at `VIRALX_BASE_URL=http://127.0.0.1:5001`. Use the local vision provider or configure `MODEL_PROVIDER`, `MODEL_API_KEY` and `MODEL_NAME`. Connect LibTV from `/settings` only when `libtv` is selected or wanted as an `auto` fallback.
 - The hosted website may call an owner-operated ViralX Worker, but an Agent should use the configured Web API or run ViralX locally. Never send a LibTV token or local-management credential to a hosted endpoint.
 - Use `health` before analysis when credential or service readiness is unknown.
@@ -24,6 +24,7 @@ Resolve paths relative to this `SKILL.md`, then run the script with Python 3:
 ```bash
 python scripts/viralx.py health
 python scripts/viralx.py keywords
+python scripts/viralx.py analyze "腾讯元宝" --platform douyin
 python scripts/viralx.py analyze "https://www.tiktok.com/@creator/video/123"
 python scripts/viralx.py analyze "camping light" --min-likes 5000
 ```
@@ -36,8 +37,8 @@ Use `--output <path>` only when the user asks to save the NDJSON stream. Set `VI
 
 - Read credentials from environment variables only. Never request that a user paste a key into chat when they can set it locally.
 - Never pass secrets as CLI arguments, print request headers, or write credentials to output files.
-- Direct URLs skip discovery. An enabled local Qwen3-VL provider supplies the direct vision pipeline without a visitor model key. It reads timestamped frames, not continuous video or audio.
+- Direct URLs skip discovery. The local Qwen3-VL provider reads timestamped frames without a visitor model key. A separate optional local recognizer transcribes Douyin speech. Check the actual report for transcript availability before describing audio.
 - For a keyword request check `configured.keyword_search` and `analysis_ready` before requesting any keys. Follow the public worker setup in `docs/public-discovery.md` for the optional local provider.
-- The EdgeOne endpoint deliberately refuses full analysis because it cannot access local evidence or CLI state. Do not claim the public interface alone completed an analysis.
+- EdgeOne relays analysis requests to a configured worker. Check the returned per-video status and evidence before claiming completion.
 
 Read [references/runtime.md](references/runtime.md) only for credential mapping, output contracts, installation, or troubleshooting.

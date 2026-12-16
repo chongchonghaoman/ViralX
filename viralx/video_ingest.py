@@ -2,7 +2,8 @@
 
 International TikTok URLs go through the vendored TK Note skill so download,
 metadata, transcript, and provenance remain resumable. Other HTTP(S) video
-URLs keep a small yt-dlp compatibility path (notably for Douyin links).
+URLs keep a small yt-dlp compatibility path. Public Douyin posts can supply
+their own verified original media without a TikTok credential.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -22,6 +24,7 @@ from urllib.request import getproxies
 
 from .tiktok_viral_analyzer import safe_error_message
 from .paths import PROJECT_ROOT
+from . import douyin_discovery
 
 
 TIKTOK_HOSTS = {"tiktok.com", "www.tiktok.com", "m.tiktok.com", "vt.tiktok.com", "vm.tiktok.com"}
@@ -469,6 +472,30 @@ class VideoAssetCollector:
         with self._locks_guard:
             return self._locks.setdefault(key, threading.Lock())
 
+    def _douyin_output_path(self, video_id: str) -> Path:
+        """Return an evidence-isolated path for one Douyin candidate.
+
+        The generic downloader historically placed every asset directly under
+        ``generic/``.  Evidence generation treats the containing directory as
+        an asset workspace, so Douyin must get one directory per candidate.
+        """
+        candidate_dir = self.generic.output_dir / "douyin" / _safe_cache_key(video_id)
+        candidate_dir.mkdir(parents=True, exist_ok=True)
+        return candidate_dir / "source.mp4"
+
+    def _reuse_legacy_douyin_cache(self, video_id: str, output: Path) -> bool:
+        """Copy the pre-isolation cache into its new workspace, preserving it."""
+        legacy = self.generic.output_path(video_id)
+        if output.is_file() and output.stat().st_size > 0:
+            return True
+        if not legacy.is_file() or legacy.stat().st_size <= 0:
+            return False
+        try:
+            shutil.copy2(legacy, output)
+        except OSError:
+            return False
+        return output.is_file() and output.stat().st_size > 0
+
     def prepare(
         self,
         video_url: str,
@@ -482,6 +509,26 @@ class VideoAssetCollector:
                     return self.tk_note.collect(video_url, video_id, force=force, media_url=media_url)
                 return self.tk_note.collect(video_url, video_id, force=force)
             was_cached = self.generic.output_path(video_id).is_file() and not force
+            post = douyin_discovery.POST.fullmatch(video_url)
+            if post:
+                if media_url and post[1] != str(video_id):
+                    raise VideoIngestError("抖音原帖与候选视频编号不一致，已停止采集。")
+                output = self._douyin_output_path(video_id)
+                was_cached = False if force else self._reuse_legacy_douyin_cache(video_id, output)
+                metadata = {}
+                if not media_url and not was_cached:
+                    metadata = douyin_discovery.original_post(post[1])
+                    media_url = metadata.pop("_media_transport_url", "")
+                if was_cached:
+                    return VideoAsset(provider="douyin", status="reused",
+                                      video_file=str(output), video_id=video_id, source_url=video_url,
+                                      metadata=metadata)
+                if media_url:
+                    if not was_cached and not douyin_discovery.download(media_url, output):
+                        raise VideoIngestError("抖音原片暂时无法读取，请打开原帖确认视频可播放后重试。")
+                    return VideoAsset(provider="douyin", status="reused" if was_cached else "success",
+                                      video_file=str(output), video_id=video_id, source_url=video_url,
+                                      metadata=metadata)
             path = self.generic.download(video_url, video_id, force=force)
             if not path:
                 raise VideoIngestError("无法下载原视频，请检查链接、网络或站点登录状态后重试")

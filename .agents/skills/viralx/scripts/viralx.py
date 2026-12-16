@@ -161,10 +161,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     analyze = commands.add_parser("analyze", help="Analyze a video URL or search topic")
     analyze.add_argument("source", help="TikTok/Douyin URL or search topic")
+    analyze.add_argument(
+        "--platform",
+        choices=("douyin", "tiktok"),
+        help="Platform for this analysis; omitted for the legacy TikTok default",
+    )
     analyze.add_argument("--product-name", default="", help="Product name for remake guidance")
     analyze.add_argument("--product-info", default="", help="Product selling points and constraints")
     analyze.add_argument("--refresh", action="store_true", help="Refresh evidence before analysis")
-    analyze.add_argument("--min-likes", type=int, help="Override the TikTok search-chain minimum likes")
+    analyze.add_argument("--min-likes", type=int, help="Override the minimum public likes on the selected platform")
     analyze.add_argument(
         "--analysis-mode",
         choices=("pipeline",),
@@ -203,11 +208,13 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             return 0
 
         payload = {
-            "keyword": args.source.strip(),
+            "keyword": args.source,
             "refresh": bool(args.refresh),
             "product_name": args.product_name,
             "product_info": args.product_info,
         }
+        if args.platform:
+            payload["platform"] = args.platform
         headers = {}
         if args.min_likes is not None:
             headers["X-ViralX-Min-Likes"] = str(max(0, args.min_likes))

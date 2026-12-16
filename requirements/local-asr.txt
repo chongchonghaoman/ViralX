@@ -1,0 +1,2 @@
+# Optional offline Mandarin ASR for the local Douyin worker. Use a separate venv.
+faster-whisper==1.2.1

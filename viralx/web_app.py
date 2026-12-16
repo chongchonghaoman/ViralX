@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""TikTok 分析工具 - Web 可视化界面"""
+"""抖音与 TikTok 视频分析工具 - Web 可视化界面"""
 import sys
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 from flask import Flask, render_template, request, jsonify, Response
 import json
 import hashlib
+import re
 import os
 from pathlib import Path
 from datetime import datetime
@@ -16,7 +17,7 @@ import queue
 from .tiktok_viral_analyzer import TikTokSearchChainError, TikTokViralAnalyzer, safe_error_message
 from .paths import PROJECT_ROOT
 from .ai_analyzer import AIAnalyzer
-from . import local_vision, public_discovery
+from . import douyin_discovery, local_vision, public_discovery
 from .checkpoint_store import CheckpointStore
 from .libtv_analyzer import LIBTV_CLI_PAGE, LibTVAuthManager
 from .model_providers import model_is_ready, normalize_model_config
@@ -140,6 +141,9 @@ def load_config():
         except (TypeError, ValueError):
             continue
 
+    # Douyin may omit public engagement counts. Apply a threshold only if configured.
+    if 'min_likes' not in loaded and not os.environ.get('MIN_LIKES'):
+        merged['douyin_min_likes'] = 0
     keyword_value = os.environ.get('VIRALX_SEARCH_KEYWORDS', '')
     if keyword_value:
         merged['search_keywords'] = [
@@ -176,7 +180,7 @@ def direct_video_data(video_url):
     host = urlparse(video_url).netloc.lower()
     if host.startswith('www.'):
         host = host[4:]
-    return {
+    result = {
         'video_id': video_id,
         'title': f'视频链接 · {host}',
         'author': host,
@@ -188,6 +192,11 @@ def direct_video_data(video_url):
         'duration': 0,
         'source_url': video_url,
     }
+    if re.search(r'(^|\.)(ies)?douyin\.com$', host):
+        result['platform'] = 'douyin'
+    elif re.search(r'(^|\.)tiktok\.com$', host):
+        result['platform'] = 'tiktok'
+    return result
 
 # 全局配置
 config = load_config()
@@ -267,6 +276,12 @@ def _local_model(config):
                 and normalize_shot_config(config)['engine'] == 'direct' and local_vision.vision_dir())
 
 
+def keyword_search_platforms(config):
+    if public_discovery.enabled():
+        return ['douyin', 'tiktok']
+    return ['tiktok'] if config.get('rapidapi_key') else []
+
+
 def build_health_payload(config_override=None, runtime_override=None):
     """Build a credential-safe readiness payload for local and public workers."""
     current_config = dict(config_override) if config_override is not None else load_config()
@@ -309,6 +324,7 @@ def build_health_payload(config_override=None, runtime_override=None):
     return {
         'status': 'ok',
         'runtime': runtime,
+        'keyword_search_platforms': keyword_search_platforms(current_config),
         'keyword_search_provider': 'public-index' if public_search else TikTokViralAnalyzer.SEARCH_PROVIDER,
         'keyword_search_strategy': 'index-then-verify' if public_search else TikTokViralAnalyzer.SEARCH_STRATEGY,
         'analysis_provider': 'local-qwen' if local else provider,
@@ -385,6 +401,7 @@ def build_analyze_response(config_override=None, max_videos=None):
     product_name = data.get('product_name', '')
     product_info = data.get('product_info', '')
     target_video_id = str(data.get('target_video_id') or '').strip()
+    platform = data.get('platform', 'tiktok')
 
     def generate():
         current_config = {}
@@ -396,7 +413,7 @@ def build_analyze_response(config_override=None, max_videos=None):
                 yield json.dumps({'status': 'error', 'message': '请输入关键词或抖音/TikTok 视频链接', 'done': True}, ensure_ascii=False) + '\n'
                 return
 
-            # 支持直接粘贴抖音/TikTok 链接；关键词则保留原有榜单搜索。
+            # Direct links determine their own source, regardless of the selected tab.
             tiktok = None
             media_urls = {}
             search_term, notice = keyword, ''
@@ -410,11 +427,27 @@ def build_analyze_response(config_override=None, max_videos=None):
                 video_data = [direct_video_data(keyword)]
                 video_urls = {video_data[0]['video_id']: keyword}
             else:
+                if platform not in ('douyin', 'tiktok'):
+                    yield json.dumps({'status': 'error', 'message': '请选择抖音或 TikTok。', 'done': True}, ensure_ascii=False) + '\n'
+                    return
+                if platform == 'douyin' and not public_discovery.enabled():
+                    yield json.dumps({'status': 'error', 'message': '当前服务未开启抖音关键词搜索，可直接粘贴抖音视频链接。', 'done': True}, ensure_ascii=False) + '\n'
+                    return
+                label = '抖音' if platform == 'douyin' else 'TikTok'
                 yield json.dumps({
                     'status': 'progress', 'stage': 'discovery', 'stage_status': 'running',
-                    'stage_label': '正在搜索 TikTok 原帖，核实产品相关性和互动数据', 'stage_progress': 6,
+                    'stage_label': f'正在搜索 {label} 原帖，核实内容和互动数据', 'stage_progress': 6, 'platform': platform,
                 }, ensure_ascii=False) + '\n'
-                if current_config.get('rapidapi_key'):
+                if platform == 'douyin':
+                    video_limit = min(2, video_limit)
+                    minimum = current_config.get('douyin_min_likes', current_config['min_likes'])
+                    video_data, search_term, notice = douyin_discovery.discover(
+                        keyword, 0 if data.get('include_below_minimum') is True else minimum,
+                        current_config['video_cache_dir'], bool(refresh),
+                    )
+                    # Never send temporary media links to the UI, prompt, checkpoints or exports.
+                    media_urls = {v['video_id']: v.pop('_media_transport_url', '') for v in video_data}
+                elif current_config.get('rapidapi_key'):
                     tiktok = TikTokViralAnalyzer(current_config['output_dir'])
                     tiktok.api_key = current_config['rapidapi_key']
                     videos = tiktok.search_viral_videos(keyword, current_config['min_likes'], count=30)
@@ -471,11 +504,13 @@ def build_analyze_response(config_override=None, max_videos=None):
             found = len(video_data)
             video_data = sorted(video_data, key=hot_score, reverse=True)[:video_limit]
             if not is_video_url(keyword):
-                fields = ('video_id', 'author', 'title', 'source_url', 'likes', 'views', 'duration', 'discovery_source')
+                for item in video_data:
+                    item['platform'] = platform
+                fields = ('video_id', 'author', 'title', 'source_url', 'likes', 'views', 'duration', 'discovery_source', 'platform')
                 yield json.dumps({
                     'status': 'progress', 'stage': 'discovery', 'stage_status': 'complete',
                     'stage_label': f'找到 {found} 条相关视频，正在分析其中 {len(video_data)} 条',
-                    'stage_progress': 18, 'query': search_term, 'notice': notice,
+                    'stage_progress': 18, 'query': search_term, 'notice': notice, 'platform': platform,
                     'candidates': [{key: item.get(key) for key in fields} for item in video_data],
                 }, ensure_ascii=False) + '\n'
             target_product = str(product_name or (keyword if not is_video_url(keyword) else '')).strip()
@@ -595,6 +630,8 @@ def build_analyze_response(config_override=None, max_videos=None):
             }
             if isinstance(e, public_discovery.BelowMinimum):
                 error_payload['error_code'] = 'below_minimum'
+            if isinstance(e, douyin_discovery.IndexOnly):
+                error_payload.update({'error_code': 'index_only', 'query': keyword, 'candidates': e.candidates})
             if isinstance(e, TikTokSearchChainError):
                 error_payload.update({
                     'error_code': e.error_code,
